@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStop, leftGame, nextStop, replyToBadMove, retryVerdict, whyBest, withoutAnswer } from './guided'
+import { isStop, leftGame, mendLine, nextStop, replyToBadMove, retryVerdict, whyBest, withoutAnswer } from './guided'
 import type { MoveClass, MoveReview } from './types'
 
 const moves = (classes: MoveClass[]): MoveReview[] =>
@@ -98,5 +98,44 @@ describe('leaving the game', () => {
     expect(leftGame(game, 2, ['f1c4'])).toBe(true)
     expect(leftGame(game, 2, ['g1f3', 'g8f6', 'f1c4'])).toBe(true)
     expect(leftGame(game, 4, ['f1b5'])).toBe(true)
+  })
+})
+
+describe('mending an engine line', () => {
+  const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']
+  /** Reviews of the line's first moves: a class, and for a bad one the line the review found instead. */
+  const rated = (...moves: [MoveClass, string[]?][]): MoveReview[] =>
+    moves.map(([cls, bestPv], i) => ({ ply: i + 1, cls, uci: line[i], bestUci: bestPv?.[0], bestPv }) as MoveReview)
+
+  it('leaves a line alone while none of its moves is an inaccuracy or worse', () => {
+    expect(mendLine(line, rated(['best'], ['excellent'], ['good'], ['best'], ['great']), 1, 10)).toBeNull()
+    expect(mendLine(line, [], 1, 10)).toBeNull()
+  })
+
+  it('swaps in the review’s line from the first bad move', () => {
+    const reviews = rated(['best'], ['best'], ['mistake', ['f1c4', 'g8f6', 'd2d3']], ['inaccuracy', ['g8f6']])
+    expect(mendLine(line, reviews, 1, 10)).toEqual(['e2e4', 'e7e5', 'f1c4', 'g8f6', 'd2d3'])
+    // No longer than the line may be.
+    expect(mendLine(line, reviews, 1, 4)).toEqual(['e2e4', 'e7e5', 'f1c4', 'g8f6'])
+  })
+
+  it('waits for the moves before a bad one to be rated', () => {
+    const reviews = rated(['best'], ['best'])
+    reviews[3] = { cls: 'blunder', uci: line[3], bestUci: 'g8f6', bestPv: ['g8f6'] } as MoveReview
+    expect(mendLine(line, reviews, 1, 10)).toBeNull()
+  })
+
+  it('keeps the first move, and the moves already played', () => {
+    const reviews = rated(['inaccuracy', ['d2d4']], ['mistake', ['c7c5']], ['best'], ['miss', ['g8f6', 'b1c3']])
+    // The first move is the one the line is there to show.
+    expect(mendLine(line, reviews, 0, 10)).toEqual(['e2e4', 'c7c5'])
+    // Two moves are on the board: only the fourth can still change.
+    expect(mendLine(line, reviews, 2, 10)).toEqual(['e2e4', 'e7e5', 'g1f3', 'g8f6', 'b1c3'])
+    expect(mendLine(line, reviews, 4, 10)).toBeNull()
+  })
+
+  it('has nothing to swap in when the review found no other move', () => {
+    expect(mendLine(line, rated(['best'], ['mistake']), 1, 10)).toBeNull()
+    expect(mendLine(line, rated(['best'], ['mistake', ['e7e5', 'g1f3']]), 1, 10)).toBeNull()
   })
 })

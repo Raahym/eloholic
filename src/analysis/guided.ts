@@ -10,6 +10,10 @@ export const DRILL_CLASSES = new Set<MoveClass>(['mistake', 'miss', 'blunder'])
 
 /** Time each move stays on the board while the guided review plays the game. */
 export const AUTOPLAY_MS = 600
+/** The longest a line being played waits for its next move to be rated. */
+export const LINE_WAIT_MS = 3000
+/** How many moves of an engine's line go on the board. */
+export const LINE_MOVES = 10
 
 /**
  * Is the move at `ply` (1-based) a stop? Only the user's moves stop, or both
@@ -42,6 +46,27 @@ export function replyToBadMove(review: MoveReview | undefined, after: PositionEv
  */
 export function leftGame(game: readonly string[], basePly: number, line: readonly string[]): boolean {
   return line.some((uci, i) => uci !== game[basePly + i])
+}
+
+/**
+ * An engine's line is one search's guess. Its first move got the whole search and each later
+ * one a move less, so the review, which searches every position of the line afresh, sometimes
+ * finds a later move an inaccuracy or worse. From the first such move at or after `from`, that
+ * search's own line takes over. Returns the mended line (UCI, `max` moves at most), or null
+ * when the line stands as far as it has been rated: `reviews[k]` is the review of `line[k]`.
+ */
+export function mendLine(line: readonly string[], reviews: readonly (MoveReview | undefined)[], from: number, max: number): string[] | null {
+  // The line's first move is the one being shown: only what follows it is the engine's guess.
+  for (let k = Math.max(1, from); k < line.length; k++) {
+    const r = reviews[k]
+    // Moves are rated in order: nothing after this one is rated either.
+    if (!r) return null
+    if (!RETRY_STOP_CLASSES.has(r.cls)) continue
+    const better = r.bestPv?.length ? r.bestPv : r.bestUci ? [r.bestUci] : []
+    if (!better.length || better[0] === line[k]) continue
+    return [...line.slice(0, k), ...better].slice(0, Math.max(max, k + 1))
+  }
+  return null
 }
 
 export type RetryVerdict = 'solved' | 'close' | 'wrong'
