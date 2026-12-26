@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect } from 'react'
 import { db } from '../db/db'
 import { track } from '../lib/analytics'
@@ -26,7 +27,7 @@ export function useAutoSync() {
       if (cancelled || !stale || imp.running || imp.queue || Date.now() - lastAutoSync < AUTO_SYNC_AFTER) return
       lastAutoSync = Date.now()
       track('home_sync_auto', { accounts: accounts.length })
-      imp.syncAll()
+      imp.syncAll({ auto: true })
     }
     check()
     const onVisible = () => document.visibilityState === 'visible' && check()
@@ -38,4 +39,25 @@ export function useAutoSync() {
       window.removeEventListener('online', check)
     }
   }, [accounts])
+
+  // A sync that couldn't get at a game you may have just finished says when chess.com will have something newly built. Look again then.
+  const retryAt = useLiveQuery(async () => {
+    const rows = await db.sync.bulkGet(accounts.map((a) => ownerKey(a.platform, a.username)))
+    return Math.min(...rows.map((r) => r?.late?.retryAt ?? Infinity))
+  }, [accounts])
+  useEffect(() => {
+    if (retryAt === undefined || retryAt === Infinity) return
+    const id = setTimeout(
+      () => {
+        const imp = useImport.getState()
+        // Out of view, coming back to the tab does it.
+        if (document.visibilityState !== 'visible' || !navigator.onLine || imp.running || imp.queue) return
+        lastAutoSync = Date.now()
+        track('home_sync_auto', { accounts: accounts.length, retry: true })
+        imp.syncAll({ auto: true })
+      },
+      Math.max(0, retryAt - Date.now()) + 2000,
+    )
+    return () => clearTimeout(id)
+  }, [retryAt, accounts])
 }

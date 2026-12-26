@@ -14,6 +14,8 @@ export interface SyncResult {
   newGames: number
   /** Accounts that couldn't be reached. */
   failed: Account[]
+  /** The app's own doing, not a press of Refresh. */
+  auto?: boolean
 }
 
 interface ImportState {
@@ -28,8 +30,8 @@ interface ImportState {
   controller: AbortController | null
   /** Import or sync an account. `friend` keeps the games apart from yours, for Compare. Returns the number of new games. */
   start: (a: Account, opts?: { friend?: boolean }) => Promise<number | null>
-  /** Sync each of your accounts in turn. */
-  syncAll: () => Promise<void>
+  /** Sync each of your accounts in turn. `auto` when nobody asked for it. */
+  syncAll: (opts?: { auto?: boolean }) => Promise<void>
   cancel: () => void
 }
 
@@ -89,7 +91,7 @@ export const useImport = create<ImportState>((set, get) => {
       if (!friend && !cancelled) set({ lastSync: { accounts: [account], newGames: n ?? 0, failed: n === null ? [account] : [] } })
       return n
     },
-    async syncAll() {
+    async syncAll({ auto = false } = {}) {
       const accounts = useSettings.getState().accounts
       if (!accounts.length || get().queue || get().running) return
       cancelled = false
@@ -108,7 +110,7 @@ export const useImport = create<ImportState>((set, get) => {
         }
       } finally {
         // Keep the last failure on show, even if a later account went through.
-        set({ queue: null, ...lastError, lastSync: cancelled ? get().lastSync : { accounts, newGames, failed } })
+        set({ queue: null, ...lastError, lastSync: cancelled ? get().lastSync : { accounts, newGames, failed, auto } })
       }
     },
     cancel() {

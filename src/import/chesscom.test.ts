@@ -42,6 +42,8 @@ describe('findLateGames', () => {
   const NOW = at('2026-12-23T21:55:00')
   const MIN = 60_000
   /** Everything chess.com has when it answers afresh. */
+  /** The list we hold was built this many minutes ago, or at some point `since` then. */
+  const built = (ago: number, since = ago) => ({ from: NOW - since * MIN, to: NOW - ago * MIN })
   const upToDate = { 'me/stats': stats(LAST), 'me/games/2026/12/pgn': `${fresh}\n${old}`, 'ann/games/2026/12': { games: [found] } }
 
   it('asks only for stats when the list is up to date', async () => {
@@ -107,15 +109,48 @@ describe('findLateGames', () => {
   describe('answers chess.com would only repeat', () => {
     it('notes what it asked for, and when', async () => {
       serve(upToDate)
-      expect((await findLateGames('me', LISTED, new Set())).lookups).toEqual({ listNewest: LISTED, statsAsked: NOW, pgnAsked: NOW, missing: undefined })
+      // A list seen for the first time was built at some point in the last half hour.
+      expect((await findLateGames('me', LISTED, new Set())).lookups).toEqual({ listNewest: LISTED, listBuilt: built(0, 30.5), statsAsked: NOW, pgnAsked: NOW })
       serve({ 'me/stats': stats(LISTED) })
-      expect((await findLateGames('me', LISTED, new Set())).lookups).toEqual({ listNewest: LISTED, statsAsked: NOW, missing: undefined })
+      expect((await findLateGames('me', LISTED, new Set())).lookups).toEqual({ listNewest: LISTED, listBuilt: built(0, 30.5), statsAsked: NOW })
     })
 
     it('asks for nothing more when the list has just moved on, so the rest stays fresh', async () => {
       serve(upToDate)
-      const before = { listNewest: LISTED - 20 * MIN, statsAsked: NOW - 90 * MIN, pgnAsked: NOW - 90 * MIN }
-      expect(await findLateGames('me', LISTED, new Set(), before)).toEqual({ games: [], behind: false, lookups: { ...before, listNewest: LISTED, missing: undefined } })
+      const before = { listNewest: LISTED - 20 * MIN, listBuilt: built(10), statsAsked: NOW - 90 * MIN, pgnAsked: NOW - 90 * MIN }
+      expect(await findLateGames('me', LISTED, new Set(), before)).toEqual({ games: [], behind: false, lookups: { ...before, listNewest: LISTED, listBuilt: built(0) } })
+      expect(asked).toEqual([])
+    })
+
+    it('takes a list at its word that must be newly built, over half an hour after the last: stats could not say, and the PGN stays fresh', async () => {
+      serve(upToDate)
+      const before = { listNewest: LISTED, listBuilt: built(31), statsAsked: NOW - 12 * MIN, pgnAsked: NOW - 90 * MIN }
+      expect(await findLateGames('me', LISTED, new Set(), before)).toEqual({ games: [], behind: false, lookups: { ...before, listBuilt: built(0) } })
+      expect(asked).toEqual([])
+    })
+
+    it('but lets the stats settle it when they can: something else may have had the list built since', async () => {
+      serve(upToDate)
+      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, listBuilt: built(31), pgnAsked: NOW - 12 * MIN })
+      expect(late).toMatchObject({ behind: true, lookups: { missing: LAST, listBuilt: built(0) } })
+      expect(asked).toEqual(['me/stats'])
+    })
+
+    it("isn't sure of a list it can't place", async () => {
+      serve(upToDate)
+      const after = async (listBuilt?: { from: number; to: number }) =>
+        (await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, listBuilt, statsAsked: NOW - 12 * MIN, pgnAsked: NOW - 12 * MIN })).lookups
+      // Built 20 minutes ago: this is still that one.
+      expect(await after(built(20))).toMatchObject({ listBuilt: built(20) })
+      // Half an hour ago to the minute: that one, or a new one.
+      expect(await after(built(30))).toMatchObject({ listBuilt: built(0, 30) })
+      // At some point between 45 and 20 minutes ago: if it's still that one, it is under half an hour old.
+      expect(await after(built(20, 45))).toMatchObject({ listBuilt: built(0, 30.5) })
+      // Never seen, or noted by a clock that has since been put back.
+      expect(await after()).toMatchObject({ listBuilt: built(0, 30.5) })
+      expect(await after(built(-60))).toMatchObject({ listBuilt: built(0, 30.5) })
+      // None of them is a fresh answer, so a game may be missing.
+      for (const b of [built(20), built(30), built(20, 45), undefined]) expect((await after(b)).retryAt).toBeGreaterThan(NOW)
       expect(asked).toEqual([])
     })
 
@@ -129,7 +164,7 @@ describe('findLateGames', () => {
 
     it('asks for stats again once chess.com will have rebuilt them', async () => {
       serve(upToDate)
-      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, statsAsked: NOW - 36 * MIN, pgnAsked: NOW - 36 * MIN })
+      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, statsAsked: NOW - 31 * MIN, pgnAsked: NOW - 31 * MIN })
       expect(late).toMatchObject({ games: [found], behind: false })
       expect(asked[0]).toBe('me/stats')
     })
@@ -156,6 +191,49 @@ describe('findLateGames', () => {
       serve({ ...upToDate, 'me/stats': stats(LISTED) })
       const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, missing: LAST })
       expect(late).toMatchObject({ games: [found], behind: false, lookups: { missing: undefined } })
+    })
+  })
+
+  // In a fast run the list, stats and the PGN were all asked for before the newest game ended, and nothing
+  // can show it. The sync then says when chess.com is sure to build one of the two that carry games.
+  describe('when to look again', () => {
+    /** The list was built 20 minutes ago; stats and the PGN were asked for 10 minutes ago, for the game before. */
+    const spent = { listNewest: LISTED, listBuilt: built(20), statsAsked: NOW - 10 * MIN, pgnAsked: NOW - 10 * MIN }
+    const retryIn = async (before: object) => {
+      serve(upToDate)
+      const late = await findLateGames('me', LISTED, new Set(), before)
+      return late.lookups.retryAt === undefined ? undefined : (late.lookups.retryAt - NOW) / MIN
+    }
+
+    it('with nothing fresh left to ask: when the list has had its half hour', async () => {
+      expect(await retryIn(spent)).toBe(10.5)
+      expect(asked).toEqual([])
+    })
+
+    it('or when the PGN has, if that is sooner', async () => {
+      expect(await retryIn({ ...spent, pgnAsked: NOW - 28 * MIN })).toBe(2.5)
+    })
+
+    it("for a list it can't place, half an hour after the latest it can have been built", async () => {
+      expect(await retryIn({ ...spent, listBuilt: built(5, 25), pgnAsked: NOW - 2 * MIN })).toBe(25.5)
+    })
+
+    it('never within the minute', async () => {
+      expect(await retryIn({ ...spent, pgnAsked: NOW - 30.25 * MIN })).toBe(1)
+    })
+
+    it('the same for a game it knows of and can not get', async () => {
+      serve(upToDate)
+      const late = await findLateGames('me', LISTED, new Set(), { ...spent, statsAsked: undefined })
+      expect(late).toMatchObject({ behind: true, lookups: { missing: LAST, retryAt: NOW + 10.5 * MIN } })
+      expect(asked).toEqual(['me/stats'])
+    })
+
+    it('not at all once a fresh answer shows nothing new, or the game is found', async () => {
+      serve({ 'me/stats': stats(LISTED) })
+      expect((await findLateGames('me', LISTED, new Set(), { ...spent, statsAsked: NOW - 31 * MIN, retryAt: NOW - MIN })).lookups.retryAt).toBeUndefined()
+      expect(await retryIn({ ...spent, pgnAsked: NOW - 31 * MIN, retryAt: NOW - MIN })).toBeUndefined()
+      expect(await retryIn({ ...spent, listBuilt: built(31), retryAt: NOW - MIN })).toBeUndefined()
     })
   })
 })
