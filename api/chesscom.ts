@@ -13,7 +13,8 @@ export async function GET(req: Request): Promise<Response> {
     status: upstream.status,
     headers: {
       'Content-Type': path.endsWith('/pgn') ? 'text/plain; charset=utf-8' : 'application/json',
-      'Cache-Control': path.endsWith('archives') ? 'public, max-age=300' : 'public, max-age=600',
+      // No longer than chess.com itself says to: a refresh must get past the browser's own copy.
+      'Cache-Control': 'public, max-age=5',
     },
   })
 }

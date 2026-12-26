@@ -121,19 +121,26 @@ export function convertChesscomGame(g: ChesscomGame, username: string, friend = 
 
 // ---------- Late games ----------
 // chess.com builds a player's game list when it is asked for, then gives that same answer for
-// about half an hour, so a game that ended since is missing from it. Their stats, the month's
-// PGN file and the opponent's own list are held the same way, each on its own clock: one that
+// half an hour, so a game that ended since is missing from it. Their stats, the month's PGN
+// file and the opponent's own list are held the same way, each on its own clock: one that
 // nobody has asked for lately is built on the spot and has the game. So a sync asks for as few
 // of them as it can and notes when, to keep the others fresh for the game after this one.
+// A player's own pages can show a new game twice in that half hour, by the list and by the
+// PGN. After that the sync can only say when the next page will be built, and look again then.
 
 /** The longest we expect a game list to lag behind. A gap older than this is something else. */
 const LIST_LAG = 2 * 86_400_000
 /**
- * How long chess.com can go on giving an answer once it has built it. Measured 2026-12-26: a list
- * and stats built at 02:59 UTC lacked a game that ended at 03:21, until 03:31 and 03:30. That fits
- * half an hour at chess.com plus the five minutes its CDN keeps a copy.
+ * How long chess.com goes on giving an answer once it has built it. Measured 2026-12-26 on four
+ * players in the middle of a session, asked every 30 seconds: their lists, PGN files and stats
+ * were each built again 30.0 to 30.5 minutes after the last time, and never sooner. Its `Age`
+ * header counts from that moment, so the copy is its CDN's, and there is no second one behind it.
  */
-const HELD = 35 * 60_000
+const HOLD = 30 * 60_000
+/** How far off that may be, either way. */
+const MARGIN = 30_000
+/** When to look again for a game we know of, if nothing says when a page will be built. */
+const RETRY = 10 * 60_000
 /** Opponents' lists to fetch per sync. Games found are saved, so the next sync carries on from there. */
 const MAX_OPPONENTS = 10
 
@@ -174,39 +181,64 @@ export async function findLateGames(
     })
   const now = Date.now()
   /** Asked for so lately that chess.com would only repeat itself. */
-  const held = (asked?: number) => asked !== undefined && Math.abs(now - asked) < HELD
+  const held = (asked?: number) => asked !== undefined && Math.abs(now - asked) < HOLD + MARGIN
   const lacking = (ended: number) => ended > newestListed && !have.has(ended)
   /** A game we've only been told the end time of: is it one a slow list would explain? */
   const lost = (ended: number) => lacking(ended) && now - ended <= LIST_LAG
 
-  const lookups: LateLookups = { ...before, listNewest: newestListed }
+  // The list, which every sync asks for. When chess.com built the one we were given shows only in our own
+  // requests: no sooner than `from`, no later than `to`. Seen for the first time, it can be up to half an hour old.
+  const moved = before.listNewest !== undefined && newestListed > before.listNewest
+  let { from, to } = before.listBuilt && before.listBuilt.to <= now ? before.listBuilt : { from: now - HOLD - MARGIN, to: now }
+  // Built for this very request: it shows a game the last one lacked, or the one before has run out whenever it was built.
+  const rebuilt = moved || now >= to + HOLD + MARGIN
+  if (rebuilt) from = to = now
+  // It may have run out, and this is then a new one. If not, it is no older than they get.
+  else if (now >= from + HOLD - MARGIN) [from, to] = [Math.max(from, now - HOLD - MARGIN), now]
+  const lookups: LateLookups = { ...before, listNewest: newestListed, listBuilt: { from, to } }
   /** End times of games we know of and lack. */
   const known = before.missing !== undefined && lost(before.missing) ? [before.missing] : []
-  const done = (games: ChesscomGame[] = []) => {
+  /** `fresh`: chess.com gave an answer it had only just built, so a game that has just ended would have shown. */
+  const done = (fresh: boolean, games: ChesscomGame[] = []) => {
     const got = new Set(games.map((g) => g.end_time * 1000))
     const left = known.filter((ended) => !got.has(ended))
     lookups.missing = left.length ? Math.max(...left) : undefined
+    lookups.retryAt = undefined
+    if (left.length || !fresh) {
+      // The two pages that carry games: when each is sure to be built anew for us.
+      const free = [to, lookups.pgnAsked ?? -Infinity].map((built) => built + HOLD + MARGIN).filter((at) => at > now && at <= now + HOLD + MARGIN)
+      lookups.retryAt = Math.max(now + 60_000, free.length ? Math.min(...free) : now + RETRY)
+    }
     return { games, behind: left.length > 0, lookups }
   }
 
-  // A list that has moved on since the last sync was built a moment ago. Asking for more now would
-  // only make it stale along with the list, when the next game ends.
-  if (before.listNewest !== undefined && newestListed > before.listNewest) return done()
+  // A list that shows a game the last one lacked was built a moment ago, and has everything. Asking for
+  // more now would only make that stale along with the list, when the next game ends.
+  if (moved && known.length === 0) return done(true)
 
-  // Stats are small, so they go first. Asked for again too soon they'd say what they said before, which settles nothing.
+  // Stats are small, so they go first, even if the list must be new by our count: something we can't see may have had
+  // it built since (the reminder check, another device). Asked for again too soon they'd say what they said before, which settles nothing.
   const last = held(before.statsAsked) ? null : await orNull(lastRatedGame(user, signal))
   if (last !== null) {
     lookups.statsAsked = now
     if (lost(last)) known.push(last)
-    else if (known.length === 0) return done()
+    else if (known.length === 0) return done(true)
+  } else if (rebuilt && known.length === 0) {
+    // With no word from the stats, a list that must have been built for this request settles it as well.
+    return done(true)
   }
-  if (held(before.pgnAsked)) return done()
+  // The PGN is no use either when asked for again too soon. Then nothing is left that could show a new game.
+  if (held(before.pgnAsked)) return done(last !== null)
 
+  let fresh = last !== null
   const found: { id: string; ended: number; opponent: string }[] = []
   // Two months when the gap runs over the end of one.
   for (const month of new Set([Math.max(newestListed, now - LIST_LAG), last !== null && lost(last) ? last : now].map(monthOf))) {
     const pgn = await orNull(get(`${playerUrl(user)}/games/${month}/pgn`, signal).then((r) => r.text()))
-    if (pgn !== null) lookups.pgnAsked = now
+    if (pgn !== null) {
+      lookups.pgnAsked = now
+      fresh = true
+    }
     for (const text of pgn?.split(/\n(?=\[Event )/) ?? []) {
       const h = pgnHeaders(text)
       const ended = pgnDate({ UTCDate: h.EndDate, UTCTime: h.EndTime }) ?? 0
@@ -228,7 +260,7 @@ export async function findLateGames(
       await sleep(150)
     }
   }
-  return done(games)
+  return done(fresh, games)
 }
 
 /** Import (or incrementally sync) a chess.com player's games. */

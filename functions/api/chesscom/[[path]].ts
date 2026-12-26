@@ -7,8 +7,10 @@ export const onRequestGet = async ({ params }: { params: { path?: string[] } }) 
   const upstream = await fetch(`https://api.chess.com/pub/${path}`, {
     headers: { 'User-Agent': 'Eloholic chess analysis (open-source, self-hosted)' },
   })
+  // Games and stats are kept no longer than chess.com itself says to (five seconds): a refresh must get past the browser's own copy.
+  const maxAge = /\/(games|stats)\b/.test(path) ? 5 : 300
   return new Response(upstream.body, {
     status: upstream.status,
-    headers: { 'Content-Type': path.endsWith('/pgn') ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'public, max-age=300' },
+    headers: { 'Content-Type': path.endsWith('/pgn') ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': `public, max-age=${maxAge}` },
   })
 }

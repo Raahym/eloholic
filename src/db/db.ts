@@ -69,11 +69,15 @@ export interface OpeningEvalRecord {
 export interface LateLookups {
   /** When the newest game in the player's own list ended. */
   listNewest?: number
+  /** When chess.com built the list we were last given: no sooner than `from`, no later than `to`. Our own requests are all there is to go by. */
+  listBuilt?: { from: number; to: number }
   /** When their stats, and the month's PGN, were last asked for. */
   statsAsked?: number
   pgnAsked?: number
   /** When a game ended that chess.com has told us of, but that is neither listed nor saved yet. */
   missing?: number
+  /** When chess.com will next have something newly built: a game is out of reach until then, or one that has just ended would be. */
+  retryAt?: number
 }
 
 export interface SyncState {
