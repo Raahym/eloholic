@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewFraction, reviewGame, secondLook, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
@@ -8,7 +8,7 @@ import { whiteWin } from '../analysis/winChance'
 import type { MoveReview, ReviewSummary as Summary } from '../analysis/types'
 import { freshNotes } from '../analysis/coach'
 import { redoDepth } from '../analysis/fixStaleReview'
-import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, replyToBadMove, retryVerdict, withoutAnswer } from '../analysis/guided'
+import { AUTOPLAY_MS, DRILL_CLASSES, LINE_MOVES, LINE_WAIT_MS, RETRY_STOP_CLASSES, isStop, leftGame, mendLine, replyToBadMove, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, playedLike } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
@@ -69,6 +69,26 @@ interface Variation {
   basePly: number
   moves: VarMove[]
   idx: number // number of variation moves currently applied (0 = at base)
+  /**
+   * Set while the moves from `from` on are an engine's line and not ones played on the board:
+   * they can be swapped for better ones (mendLine), up to `max` moves in all.
+   */
+  engine?: { from: number; max: number }
+}
+
+/** The moves of a line (UCI) played from a position, up to the first that isn't legal there. */
+function playOut(fen: string, ucis: readonly string[]): VarMove[] {
+  const c = new Chess(fen)
+  const moves: VarMove[] = []
+  for (const u of ucis) {
+    try {
+      const mv = c.move(parseUci(u))
+      moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
+    } catch {
+      break
+    }
+  }
+  return moves
 }
 
 const NO_REVIEWS: MoveReview[] = []
@@ -392,19 +412,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   /** Play an engine line from the current position as a variation. */
   const playLine = useCallback((pv: string[]) => {
-    const c = new Chess(fen)
     const base = variation ?? { basePly: ply, moves: [], idx: 0 }
-    const moves = base.moves.slice(0, base.idx)
-    for (const u of pv.slice(0, 12)) {
-      try {
-        const mv = c.move(parseUci(u))
-        moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
-      } catch {
-        break
-      }
-    }
+    const moves = [...base.moves.slice(0, base.idx), ...playOut(fen, pv.slice(0, 12))]
     if (moves.length === base.idx) return
-    setVariation({ basePly: base.basePly, moves, idx: base.idx + 1 })
+    // The move picked is the one to look at, whatever it's worth: only what follows it gets mended.
+    setVariation({ basePly: base.basePly, moves, idx: base.idx + 1, engine: { from: base.idx + 1, max: moves.length } })
     playSound(soundForSan(moves[base.idx].san))
   }, [fen, variation, ply])
 
@@ -591,20 +603,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   /** Put a line on the board from the position before move `p`, showing its first move. */
   const showLineFrom = (basePly: number, ucis: string[]) => {
-    const c = new Chess(parsed.fens[basePly])
-    const moves: VarMove[] = []
-    for (const u of ucis.slice(0, 10)) {
-      try {
-        const mv = c.move(parseUci(u))
-        moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
-      } catch {
-        break
-      }
-    }
+    const moves = playOut(parsed.fens[basePly], ucis.slice(0, LINE_MOVES))
     if (!moves.length) return
     setLinePlaying(false)
     setPly(basePly)
-    setVariation({ basePly, moves, idx: 1 })
+    setVariation({ basePly, moves, idx: 1, engine: { from: 1, max: LINE_MOVES } })
     playSound(soundForSan(moves[0].san))
     showBoard()
   }
@@ -623,16 +626,29 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const pv = positions[p]?.lines[0]?.pv ?? []
     showLineFrom(p - 1, [moveToUci(parsed.moves[p - 1]), ...pv])
   }
+  // An engine's line is rated like any side line, and where the review finds one of its later
+  // moves an inaccuracy or worse, the better line it found takes over from there (mendLine).
+  // Only ahead of the move on the board: what has been played stays as it was. Before the page
+  // is drawn, so the label that set it off is never seen.
+  useLayoutEffect(() => {
+    if (!variation?.engine) return
+    const { from, max } = variation.engine
+    const mended = mendLine(variation.moves.map((m) => m.uci), varReviews, Math.max(from, variation.idx), max)
+    if (mended) setVariation({ ...variation, moves: playOut(parsed.fens[variation.basePly], mended) })
+  }, [variation, varReviews, parsed])
   // The line plays on at the guided review's pace, and stops at its end or when you step yourself.
+  // An engine's line waits a little for its next move to be rated, so a move that gets mended
+  // isn't played first.
+  const nextRated = !variation?.engine || !savedAnalysis || !!varReviews[variation.idx]
   useEffect(() => {
     if (!linePlaying || !variation || variation.idx >= variation.moves.length) return
     const t = setTimeout(() => {
       setVariation({ ...variation, idx: variation.idx + 1 })
       if (variation.idx + 1 >= variation.moves.length) setLinePlaying(false)
       playSound(soundForSan(variation.moves[variation.idx].san))
-    }, AUTOPLAY_MS)
+    }, nextRated ? AUTOPLAY_MS : LINE_WAIT_MS)
     return () => clearTimeout(t)
-  }, [linePlaying, variation])
+  }, [linePlaying, variation, nextRated])
   const lineAtEnd = !!variation && variation.idx >= variation.moves.length
   const lineState = variation && variation.moves.length > 1 ? { playing: linePlaying && !lineAtEnd, atEnd: lineAtEnd } : undefined
   const toggleLine = () => {
@@ -704,17 +720,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     if (!afterPv?.length) return
     setVariation((v) => {
       if (!v || v.moves.length !== 1) return v
-      const c = new Chess(v.moves[0].fen)
-      const moves = [...v.moves]
-      for (const u of afterPv.slice(0, 9)) {
-        try {
-          const mv = c.move(parseUci(u))
-          moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
-        } catch {
-          break
-        }
-      }
-      return { ...v, moves }
+      const moves = [...v.moves, ...playOut(v.moves[0].fen, afterPv.slice(0, LINE_MOVES - 1))]
+      return { ...v, moves, engine: { from: 1, max: LINE_MOVES } }
     })
   }, [afterPv])
   const replyUci = triedVerdict && triedVerdict !== 'solved' ? varAfter[0]?.lines[0]?.pv[0] : undefined
