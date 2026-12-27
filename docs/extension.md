@@ -4,16 +4,14 @@ Adds a **Review on Eloholic** button to chess.com and lichess game pages. Click 
 
 ## Install it
 
-It isn't in the Chrome Web Store or Firefox Add-ons yet, so for now load it from this repo:
+**Chrome, Edge, Brave, Arc:** install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/eloholic-free-game-review/joehbcodkbligdciahnpjjnkaiehefnm).
 
-**Chrome, Edge, Brave, Arc**
+**Firefox:** it isn't in Firefox Add-ons yet, so load it from this repo:
 1. Download or clone this repo.
-2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick the `extension` folder.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and pick `extension/manifest.json`. Firefox removes temporary add-ons when it restarts.
 
-**Firefox**
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…** and pick `extension/manifest.json`. Firefox removes temporary add-ons when it restarts.
+To run a copy you've changed in Chrome, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
 
 ## Where the button shows
 
@@ -40,7 +38,7 @@ npm run build:extension   # writes dist-extension/eloholic-extension-<version>.z
 
 The same zip goes to both stores. [The store listing](store-listing.md) has the text and answers for each form, and `docs/store` has the pictures.
 
-- **Chrome Web Store**: a developer account costs a one-time $5.
+- **Chrome Web Store**: [the listing](https://chromewebstore.google.com/detail/eloholic-free-game-review/joehbcodkbligdciahnpjjnkaiehefnm). An update is a new zip uploaded under Package in the developer dashboard, then Submit for review.
 - **Firefox Add-ons**: free. The add-on id and its data declaration are set in `manifest.json` under `browser_specific_settings.gecko`. Firefox 140 or newer.
 
 Bump `version` in `extension/manifest.json` for each upload.

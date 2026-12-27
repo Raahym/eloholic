@@ -35,7 +35,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 - **Stats**: openings, time management, where your mistakes happen, and your week at a glance.
 - **Play on from any position** in a review against a human-like bot at your level. It makes the mistakes real players make.
 - **Talk it over with any AI chat**: one tap copies the game and its review, ready to paste.
-- **A browser extension** that adds Review on Eloholic to your chess.com and lichess games. See [the extension](docs/extension.md).
+- **A browser extension** that adds Review on Eloholic to your chess.com and lichess games. Get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/eloholic-free-game-review/joehbcodkbligdciahnpjjnkaiehefnm), or see [the extension](docs/extension.md) for Firefox.
 
 See [everything it does](docs/features.md).
 
