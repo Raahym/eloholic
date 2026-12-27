@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { canUseThreads, ENGINE_INFO } from '../engine/engine'
 import type { EngineFlavor } from '../engine/types'
-import { clearAll, db, deleteOwnerData, exportData, importData } from '../db/db'
+import { exportBackup, importBackup } from '../db/backup'
+import { clearAll, db, deleteOwnerData } from '../db/db'
 import { useImport } from '../import/importStore'
 import { playSound } from '../theme/sound'
 import { ownerKey } from '../import/owner'
@@ -95,7 +96,7 @@ export default function SettingsPage() {
   const cores = navigator.hardwareConcurrency || 4
 
   const doExport = async () => {
-    const blob = await exportData()
+    const blob = await exportBackup()
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `eloholic-backup-${new Date().toISOString().slice(0, 10)}.json`
@@ -230,7 +231,7 @@ export default function SettingsPage() {
               const f = e.target.files?.[0]
               if (!f) return
               try {
-                await importData(f)
+                await importBackup(f)
                 setDataMsg('Backup imported.')
               } catch (err) {
                 setDataMsg((err as Error).message)

@@ -38,7 +38,7 @@ Eloholic is not affiliated with chess.com or lichess.
 - `2-review.png` (1280×800): the review that game opens.
 - Icon: `extension/icons/icon-128.png`.
 
-**Website**: https://eloholic.pages.dev
+**Website**: https://eloholic.com
 
 **Support**: https://github.com/isharghura/eloholic/issues
 
@@ -63,9 +63,9 @@ Eloholic is not affiliated with chess.com or lichess.
 ```
 The add-on has two plain scripts and no build step.
 
-To test: open any finished game on lichess, for example https://lichess.org/game/xvjfHzSa. A "Review on Eloholic" button shows at the bottom right. Clicking it opens https://eloholic.pages.dev/open#site=lichess&id=xvjfHzSa in a new tab.
+To test: open any finished game on lichess, for example https://lichess.org/game/xvjfHzSa. A "Review on Eloholic" button shows at the bottom right. Clicking it opens https://eloholic.com/open#site=lichess&id=xvjfHzSa in a new tab.
 
-What the add-on handles: the page's address, on chess.com the two usernames shown beside the board, and for a game against a chess.com bot the moves on the board (page.js reads those in the page's own world). It keeps none of it. On a click it puts the game's id, those usernames and, for a bot game, the moves after the # of the link it opens, so they are not part of the request for the page. The page then downloads that one game from chess.com's or lichess's public API in the user's browser. If the browser can't reach chess.com's API directly, that download goes through a small proxy on eloholic.pages.dev.
+What the add-on handles: the page's address, on chess.com the two usernames shown beside the board, and for a game against a chess.com bot the moves on the board (page.js reads those in the page's own world). It keeps none of it. On a click it puts the game's id, those usernames and, for a bot game, the moves after the # of the link it opens, so they are not part of the request for the page. The page then downloads that one game from chess.com's or lichess's public API in the user's browser. If the browser can't reach chess.com's API directly, that download goes through a small proxy on eloholic.com.
 
 The add-on makes no network requests of its own and has no storage.
 ```
@@ -74,6 +74,6 @@ The add-on makes no network requests of its own and has no storage.
 
 The extension itself sends nothing and stores nothing. What it reads from the page (the game's id, on chess.com two usernames, a bot game's moves) only goes into the link you click, after the `#`.
 
-What happens next is the website's doing, and a store may count it: the site downloads the game from chess.com's or lichess's public API, so the game's id or the usernames go to the site the game came from. When a browser can't reach chess.com, that request goes through the proxy on eloholic.pages.dev. The site's own usage counts carry no game ids, usernames or moves.
+What happens next is the website's doing, and a store may count it: the site downloads the game from chess.com's or lichess's public API, so the game's id or the usernames go to the site the game came from. When a browser can't reach chess.com, that request goes through the proxy on eloholic.com. The site's own usage counts carry no game ids, usernames or moves.
 
 If a store's form asks whether the extension collects "website content", the careful answer is yes, to open the game the user asked for, never sold or used for anything else.

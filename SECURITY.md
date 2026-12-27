@@ -8,7 +8,7 @@ Eloholic is maintained by one person. You can expect a first reply within a week
 
 ## What's covered
 
-Only the latest version, which is what [eloholic.pages.dev](https://eloholic.pages.dev) runs. The parts most worth a look:
+Only the latest version, which is what [eloholic.com](https://eloholic.com) runs. The parts most worth a look:
 
 - **Share links** (`src/share/`), which decode a game from the page's address.
 - **The chess.com proxy** (`functions/` and `api/`), which should only forward player game-archive paths.

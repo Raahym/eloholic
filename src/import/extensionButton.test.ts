@@ -57,6 +57,6 @@ describe("the extension's button", () => {
   })
   it('keeps the game out of the part of the link that is sent to a server', () => {
     const href = new URL(buttonOn('https://www.chess.com/game/live/123456789', { names: ['alice_w', 'bob-b'] })!)
-    expect(href.origin + href.pathname + href.search).toBe('https://eloholic.pages.dev/open')
+    expect(href.origin + href.pathname + href.search).toBe('https://eloholic.com/open')
   })
 })

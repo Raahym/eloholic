@@ -253,9 +253,21 @@ export async function saveReviews(reviews: AnalysisRecord[]) {
   })
 }
 
-/** Export everything except the eval caches and digests (they can be rebuilt). */
-export async function exportData(): Promise<Blob> {
-  const data = {
+/** What a backup file holds. `local` is the part kept outside the database, see db/backup.ts. */
+export interface BackupData {
+  version: 1
+  exportedAt: number
+  games: GameRecord[]
+  analyses: AnalysisRecord[]
+  sync: SyncState[]
+  puzzles: PuzzleRecord[]
+  puzzleAttempts: PuzzleAttempt[]
+  local?: unknown
+}
+
+/** Everything in the database except the eval caches and digests (they can be rebuilt). */
+export async function exportData(): Promise<BackupData> {
+  return {
     version: 1,
     exportedAt: Date.now(),
     games: await db.games.toArray(),
@@ -264,11 +276,9 @@ export async function exportData(): Promise<Blob> {
     puzzles: await db.puzzles.toArray(),
     puzzleAttempts: await db.puzzleAttempts.toArray(),
   }
-  return new Blob([JSON.stringify(data)], { type: 'application/json' })
 }
 
-export async function importData(file: File) {
-  const data = JSON.parse(await file.text())
+export async function importData(data: Partial<BackupData>) {
   if (data.version !== 1) throw new Error('Unrecognised backup file')
   await db.transaction('rw', [db.games, db.analyses, db.digests, db.sync, db.puzzles, db.puzzleAttempts], async () => {
     await db.games.bulkPut(data.games ?? [])

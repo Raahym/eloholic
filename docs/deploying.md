@@ -23,7 +23,7 @@ How the pieces fit:
 - Unknown paths fall back to `index.html` (SPA routing).
 - Every file is under the 25 MiB per-file limit. The largest is the 14 MB ONNX runtime for Maia.
 
-The live site (https://eloholic.pages.dev) is deployed this way: the headers are served, `crossOriginIsolated` is true, and the proxy returns archives.
+The live site (https://eloholic.com) is deployed this way: the headers are served, `crossOriginIsolated` is true, and the proxy returns archives.
 
 ## Vercel
 

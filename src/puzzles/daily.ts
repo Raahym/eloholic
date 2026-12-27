@@ -42,6 +42,11 @@ function saveLog(log: DailyLog) {
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(days.map((d) => [d, log[d]]))))
 }
 
+/** Add a backup's days to this browser's. Where both have a day, this browser's stays. */
+export function addDays(theirs: DailyLog) {
+  saveLog({ ...theirs, ...loadLog() })
+}
+
 /** Days in a row you've done a puzzle, the daily one or any other, up to today; today not done yet doesn't break it. */
 export function puzzleStreak(log: DailyLog, attempts: Pick<PuzzleAttempt, 'at'>[], now = Date.now()): number {
   const days = new Set(attempts.map((a) => dayKey(a.at)))

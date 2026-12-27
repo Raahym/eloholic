@@ -53,4 +53,4 @@
   - Openings you share and the ones only one of you plays.
   - Your head-to-head record.
 - **Share links**: one click copies a link to the review, opened at the current move. The game and its evaluations are compressed into the link's `#fragment` (under 1 KB for a typical game), so nothing is uploaded. The recipient sees exactly the same classifications without re-running the engine.
-- **Data**: works offline once loaded, except for importing games, lichess puzzles and the first download of the Maia model. Backup export and import.
+- **Data**: works offline once loaded, except for importing games, lichess puzzles and the first download of the Maia model. Backup export and import: one file with your games, reviews, puzzles, accounts and settings, to move to another browser. A lichess token is never put in it.

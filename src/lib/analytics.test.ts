@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaptureResult } from 'posthog-js'
 import { beforeSend, scrubPath, scrubUrl, setUsageCountsOff, usageCountsOff } from './analytics'
 
-const O = 'https://eloholic.pages.dev'
+const O = 'https://eloholic.com'
 
 describe('analytics URL scrubbing', () => {
   it('drops game ids and player names from extension links', () => {
@@ -25,11 +25,11 @@ describe('analytics URL scrubbing', () => {
     const e = {
       uuid: 'x',
       event: '$pageview',
-      properties: { $current_url: `${O}/review/chesscom:1#x`, $pathname: '/review/chesscom:1', $referrer: '$direct', $host: 'eloholic.pages.dev', games: 3 },
+      properties: { $current_url: `${O}/review/chesscom:1#x`, $pathname: '/review/chesscom:1', $referrer: '$direct', $host: 'eloholic.com', games: 3 },
       $set_once: { $initial_current_url: `${O}/s#secret` },
     } as unknown as CaptureResult
     const out = beforeSend(e, O)!
-    expect(out.properties).toMatchObject({ $current_url: `${O}/review/:id`, $pathname: '/review/:id', $referrer: '$direct', $host: 'eloholic.pages.dev', games: 3 })
+    expect(out.properties).toMatchObject({ $current_url: `${O}/review/:id`, $pathname: '/review/:id', $referrer: '$direct', $host: 'eloholic.com', games: 3 })
     expect(out.$set_once).toEqual({ $initial_current_url: `${O}/s` })
   })
 })
