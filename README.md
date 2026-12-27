@@ -45,7 +45,7 @@ See [everything it does](docs/features.md).
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/games.png" width="92%" alt="The game list: a row for each game with the result, both players and ratings, opening, time control, accuracy, mistakes and date">
+  <img src="docs/screenshots/games.png" width="92%" alt="The game list: a row for each game with the time control, both players and their ratings, the result, both accuracies, the number of moves and the date">
 </p>
 
 ## Privacy
@@ -70,6 +70,8 @@ It's a static site plus one small proxy function, and it runs on Cloudflare Page
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) gets you from a clone to a first pull request, and the [good first issues](https://github.com/isharghura/eloholic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) say which files to change and how to check the result.
+
+Thanks to [Harshvardhan10012](https://github.com/Harshvardhan10012), [Sharaf-Ahmed-Dev](https://github.com/Sharaf-Ahmed-Dev), [ysfce](https://github.com/ysfce), [moaedsamer](https://github.com/moaedsamer), [sandaani](https://github.com/sandaani) and [blazze-dev](https://github.com/blazze-dev) for their pull requests.
 
 If Eloholic is useful to you, a star helps other players find it.
 
