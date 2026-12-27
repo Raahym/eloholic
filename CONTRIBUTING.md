@@ -62,6 +62,8 @@ Move classification lives in `src/analysis/` and every tunable number is in `src
 - `npm run bench:classify` compares labels with chess.com's on labelled games (it needs the label data, which is not in the repo; ask in an issue).
 - `npm run bench:accuracy` compares accuracy and prints brilliants per game.
 
+[How Eloholic labels moves](docs/labels.md) has what each label means, how the match is measured and the scores to beat.
+
 ## Style
 
 - Keep pull requests small and about one thing.
