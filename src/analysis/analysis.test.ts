@@ -187,6 +187,8 @@ describe('classification', () => {
     expect(classifyMove({ ...only, epBefore: 0.3, epAfter: 0.3, epSecond: 0.1 })).toBe('best')
     // ...nor checkmate, however bad the other moves are.
     expect(classifyMove({ ...only, epBefore: 1, epAfter: 1, mateBefore: 1, mateAfter: 1, givesMate: true })).toBe('best')
+    // ...nor a move the position dictated.
+    expect(classifyMove({ ...only, dictated: true })).toBe('best')
   })
   it('does not call a capture that just wins material great', () => {
     const takes = { ...base, playedIsBest: true, epBefore: 0.75, epAfter: 0.75, epSecond: 0.4, materialWon: 3 }

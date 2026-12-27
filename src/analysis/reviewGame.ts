@@ -10,6 +10,7 @@ import { NOTES_VERSION, lookFrom, noteFor, wantsLook } from './coach'
 import { captureGain, offeredMaterial, plainRetreat } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
+import { dictatedMove } from './dictated'
 import { moverMate, moverWin, ratingScale, scoreToCp } from './winChance'
 
 export interface ParsedGame {
@@ -161,6 +162,7 @@ export function buildReview(
       // Only decides between great and best, so only the best move needs it.
       materialWon: playedIsBest && move.captured ? captureGain(move.after, move.to, move.captured) : 0,
       plainRetreat: playedIsBest && plainRetreat(move.before, move.after, move.from, move.to),
+      dictated: playedIsBest && dictatedMove(move.before, move.from, move.to, move.promotion),
       moveNumber: Number(move.before.split(' ')[5]),
       beforeCp: best && (color === 'w' ? 1 : -1) * scoreToCp(best),
       prevOpponentLoss: prevLoss,
