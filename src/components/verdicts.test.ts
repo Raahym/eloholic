@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MoveClass } from '../analysis/types'
-import { noteUnderHeadline } from './verdicts'
+import { noteUnderHeadline, replyToName } from './verdicts'
 
 describe('the note under the headline', () => {
   const note = (san: string, cls: MoveClass, coach: string) => noteUnderHeadline({ san, cls, coach })
@@ -23,5 +23,21 @@ describe('the note under the headline', () => {
     expect(note('h3', 'mistake', 'White goes from better to about equal. Best was O-O.')).toBe('White goes from better to about equal. Best was O-O.')
     expect(note('Kh1', 'forced', 'Kh1 was the only legal move.')).toBe('Kh1 was the only legal move.')
     expect(note('Bc4', 'good', 'Bc4 is good, but there was mate in 2.')).toBe('Bc4 is good, but there was mate in 2.')
+  })
+})
+
+describe("the reply under a bad move's note", () => {
+  it('is named when the note says nothing about it', () => {
+    expect(replyToName('', 'Qb3')).toBe('Qb3')
+    expect(replyToName('White goes from winning to about equal.', 'Nxe5')).toBe('Nxe5')
+  })
+  it("isn't named twice", () => {
+    expect(replyToName('Allows d5, which threatens the bishop on c4.', 'd5')).toBeUndefined()
+    expect(replyToName('Loses the pawn on b5 after Nxb5.', 'Nxb5')).toBeUndefined()
+    // Part of another move's name doesn't count.
+    expect(replyToName('Loses the knight on e5 after Nxe5.', 'Ne5')).toBe('Ne5')
+  })
+  it('is nothing when the game is over', () => {
+    expect(replyToName('', undefined)).toBeUndefined()
   })
 })
