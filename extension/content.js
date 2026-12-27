@@ -24,7 +24,8 @@
       return { site: 'chesscom', id: m[1], players: chesscomPlayers() }
     }
     if (location.hostname === 'lichess.org') {
-      const m = path.match(/^\/([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(?:white|black))?\/?$/)
+      // lichess.org/game/<id> (seen December 2026), or the older lichess.org/<id>, which leads there.
+      const m = path.match(/^\/(?:game\/)?([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(?:white|black))?\/?$/)
       if (!m || LICHESS_NOT_GAMES.has(m[1].toLowerCase())) return null
       // Only finished or running games, not other 8-letter pages.
       if (!document.querySelector('cg-board')) return null
@@ -56,10 +57,12 @@
   }
 
   function linkFor(game) {
-    const q = game.players.length ? `?players=${encodeURIComponent(game.players.join(','))}` : ''
-    // Browsers don't send what's after the # to the site.
-    const moves = game.pgn ? `#pgn=${encodeURIComponent(game.pgn)}` : ''
-    return `${APP}/open/${game.site}/${game.id}${q}${moves}`
+    // Everything goes after the #, the part of an address browsers keep to themselves when they
+    // ask for a page. readOpenLink in src/import/openLink.ts reads it.
+    const link = new URLSearchParams({ site: game.site, id: game.id })
+    if (game.players.length) link.set('players', game.players.join(','))
+    if (game.pgn) link.set('pgn', game.pgn)
+    return `${APP}/open#${link}`
   }
 
   // The button lives in a shadow root so neither site's styles reach it.

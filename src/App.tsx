@@ -281,6 +281,7 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/s" element={<Shared />} />
           <Route path="/compare" element={<Compare />} />
+          <Route path="/open" element={<Open />} />
           <Route path="/open/:site/:id" element={<Open />} />
           <Route path="/play" element={<Play />} />
           <Route path="/analysis" element={<Analysis />} />
