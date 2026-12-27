@@ -32,8 +32,8 @@ const KEEP_HEADERS = [
   'SetUp',
   'FEN',
 ]
-/** The coach looks 4 plies deep; longer lines only make links longer. */
-const PV_PLIES = 4
+/** Telling a blunder from a mistake takes 6 plies (THRESHOLDS.blunderPlies), the coach 4; longer lines only make links longer. */
+const PV_PLIES = 6
 
 // Moves are stored as their index among the position's legal moves (sorted UCI),
 // one or two JSON-safe characters each instead of 4-5 for UCI.

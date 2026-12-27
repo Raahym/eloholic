@@ -50,6 +50,12 @@ export interface ClassifyInput {
    * separates a blunder from a mistake (THRESHOLDS.blunder). Defaults to the loss.
    */
   plainLoss?: number
+  /**
+   * Material the played line loses that the engine's line keeps (lineMaterialLoss): what makes
+   * a mistake a blunder. Only needed for a loss above THRESHOLDS.inaccuracy. Without it the
+   * size of the loss decides.
+   */
+  lineLoss?: number
 }
 
 /** The label a loss earns. `plainLoss` (default: `loss`) decides between mistake and blunder. */
@@ -91,6 +97,18 @@ function mateLabel(m: ClassifyInput): MoveClass | null {
  */
 function allowedMate({ mateBefore, mateAfter }: ClassifyInput): number | undefined {
   return mateBefore === undefined && mateAfter !== undefined && mateAfter < 0 ? -mateAfter : undefined
+}
+
+/**
+ * Whether a loss of mistake size is a blunder: it also loses material, or the game.
+ * `bySize` is what the size of the loss alone said (THRESHOLDS.blunder).
+ */
+function isBlunder(m: ClassifyInput, loss: number, bySize: boolean): boolean {
+  if (m.lineLoss === undefined) return bySize
+  const losesMore = allowedMate(m) !== undefined || m.lineLoss >= T.blunderMaterial || loss > T.blunderSure
+  const byMaterial = loss > T.blunderLoss && losesMore
+  // Without a rating, judge it as most players' moves are judged.
+  return (m.rating ?? Infinity) < T.blunderPlainBelow ? bySize || byMaterial : byMaterial
 }
 
 export function classifyMove(m: ClassifyInput): MoveClass {
@@ -151,6 +169,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
 
   let band = lossBand(loss, m.plainLoss)
   if (band === 'mistake' && loss >= T.hangingLoss && m.sacrifice >= T.hangingMaterial) band = 'blunder'
+  if (band === 'mistake' || band === 'blunder') band = isBlunder(m, loss, band === 'blunder') ? 'blunder' : 'mistake'
   if (allowsQuickMate) return band === 'blunder' ? band : 'mistake'
   if (band === 'mistake' && m.epAfter >= T.aheadWin && loss < T.aheadMistake) band = 'inaccuracy'
   // chess.com is kinder about a strong player's small slips while the game is still as good as won.

@@ -126,6 +126,36 @@ function material(chess: Chess, side: Color): number {
   return total
 }
 
+/** `side`'s material lead once up to `plies` moves of `line` are played, counting what the side then to move can win at once. */
+function lineBalance(fen: string, line: string[], plies: number, side: Color): number {
+  const chess = new Chess(fen)
+  for (const uci of line.slice(0, plies)) {
+    try {
+      chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    } catch {
+      break // a line cut short, or one that doesn't fit the position
+    }
+  }
+  const lead = material(chess, side) - material(chess, side === 'w' ? 'b' : 'w')
+  if (chess.isGameOver()) return lead
+  const pending = Math.max(exchangeOffer(chess.fen(), true).value, queeningGain(chess))
+  return chess.turn() === side ? lead + pending : lead - pending
+}
+
+/**
+ * Material the played line loses within `plies` moves that the engine's own line keeps: how
+ * far the mover ends up behind where the game stands now, or behind the best line if that is
+ * less (material going either way was not lost by the move). `played` starts with the move
+ * and goes on with the engine's line after it; `best` is its line before the move.
+ */
+export function lineMaterialLoss(fen: string, played: string[], best: string[], plies: number): number {
+  const chess = new Chess(fen)
+  const side = chess.turn()
+  const now = material(chess, side) - material(chess, side === 'w' ? 'b' : 'w')
+  const after = lineBalance(fen, played, plies, side)
+  return Math.min(lineBalance(fen, best, plies, side) - after, now - after)
+}
+
 /**
  * Material a move leaves for the taking, net of what it won itself: anything it
  * captured, and the gain from promoting (h8=Q is +8 even if the new queen can be

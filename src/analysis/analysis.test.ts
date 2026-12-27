@@ -5,7 +5,7 @@ import { formatGameRating, gameAccuracies, gameAccuracy, gameRating, moveAccurac
 import type { PositionEval } from '../engine/types'
 import { phaseOf, START_FEN } from '../lib/chess'
 import { classifyMove, lossBand } from './classify'
-import { captureGain, offeredMaterial, plainRetreat, sacrificeValue } from './sacrifice'
+import { captureGain, lineMaterialLoss, offeredMaterial, plainRetreat, sacrificeValue } from './sacrifice'
 import type { MoveClass } from './types'
 import { ratingScale, winPercent } from './winChance'
 
@@ -330,6 +330,30 @@ describe('classification', () => {
     expect(classifyMove({ ...slip, sacrifice: 1 })).toBe('mistake')
     expect(classifyMove({ ...slip, epAfter: 0.32, sacrifice: 3 })).toBe('mistake')
   })
+  it('needs lost material for a blunder once the engine lines are known', () => {
+    // Dropping from 0.7 to 0.3: a blunder by its size alone...
+    const slip = { ...base, epBefore: 0.7, epAfter: 0.3, plainLoss: 0.4 }
+    expect(classifyMove(slip)).toBe('blunder')
+    // ...but a mistake when the line it allows wins nothing the best line kept...
+    expect(classifyMove({ ...slip, lineLoss: 0 })).toBe('mistake')
+    // ...and a blunder when it drops as little as a pawn.
+    expect(classifyMove({ ...slip, lineLoss: 1 })).toBe('blunder')
+    // A smaller loss is a blunder too if material goes, down to 0.25 on the mover's curve.
+    const smaller = { ...base, epBefore: 0.6, epAfter: 0.33, plainLoss: 0.15, lineLoss: 3 }
+    expect(classifyMove(smaller)).toBe('blunder')
+    expect(classifyMove({ ...smaller, epAfter: 0.36 })).toBe('mistake')
+    // Throwing nearly everything away is one whatever is left on the board.
+    expect(classifyMove({ ...base, epBefore: 0.85, epAfter: 0.2, lineLoss: 0 })).toBe('blunder')
+    // So is walking into a forced mate from a position that wasn't lost.
+    expect(classifyMove({ ...base, epBefore: 0.4, epAfter: 0, mateAfter: -5, lineLoss: 0 })).toBe('blunder')
+    expect(classifyMove({ ...base, epBefore: 0.2, epAfter: 0, mateAfter: -2, lineLoss: 0 })).toBe('mistake')
+    // A beginner's big loss stays a blunder by its size, and gains the material rule.
+    expect(classifyMove({ ...slip, lineLoss: 0, rating: 800 })).toBe('blunder')
+    expect(classifyMove({ ...smaller, rating: 800 })).toBe('blunder')
+    expect(classifyMove({ ...slip, lineLoss: 0, rating: 1000 })).toBe('mistake')
+    // Only a mistake or a blunder is touched: a miss stays a miss.
+    expect(classifyMove({ ...slip, lineLoss: 3, prevOpponentLoss: 0.4 })).toBe('miss')
+  })
   it('labels a slower mate by the moves it costs', () => {
     const mating = { ...base, epBefore: 1, epAfter: 1 }
     // The best move leaves one move fewer, so mate in 2 → mate in 1 loses nothing.
@@ -409,6 +433,34 @@ describe('sacrifice detection', () => {
   })
 })
 
+
+describe('material lost along the line', () => {
+  // White's knight on e5 is attacked by the d6 pawn.
+  const fen = '4k3/8/3p4/4N3/8/8/7P/6K1 w - - 0 1'
+  it('counts what the played line drops and the best line keeps', () => {
+    expect(lineMaterialLoss(fen, ['h2h3', 'd6e5'], ['e5f3', 'e8e7'], 6)).toBe(3)
+    // Moving the knight away loses nothing.
+    expect(lineMaterialLoss(fen, ['e5c4', 'e8e7'], ['e5f3', 'e8e7'], 6)).toBe(0)
+  })
+  it('settles a capture left hanging where the line stops', () => {
+    // The line ends before ...dxe5 is played: the knight still counts as lost.
+    expect(lineMaterialLoss(fen, ['h2h3'], ['e5f3'], 6)).toBe(3)
+    expect(lineMaterialLoss(fen, ['h2h3', 'd6e5', 'h3h4'], ['e5f3'], 1)).toBe(3)
+  })
+  it('is nothing when the best line loses as much', () => {
+    // No best line saves the knight here: it is pinned to the king and attacked by a pawn.
+    const pinned = '4r1k1/8/3p4/4N3/8/8/8/4K3 w - - 0 1'
+    expect(lineMaterialLoss(pinned, ['e1d2', 'd6e5'], ['e1f1', 'd6e5'], 6)).toBe(0)
+  })
+  it('is nothing for an even trade, and the difference for a bad one', () => {
+    // The knight is guarded by a pawn: a bishop for it is even, a rook loses two.
+    expect(lineMaterialLoss('4k3/8/4p3/3n4/8/5B2/8/4K3 w - - 0 1', ['f3d5', 'e6d5'], ['e1e2'], 6)).toBe(0)
+    expect(lineMaterialLoss('4k3/8/4p3/3n4/8/8/3R4/4K3 w - - 0 1', ['d2d5', 'e6d5'], ['e1e2'], 6)).toBe(2)
+  })
+  it('stops at a move that does not fit the position', () => {
+    expect(lineMaterialLoss(fen, ['h2h3', 'a1a8'], ['e5f3'], 6)).toBe(3)
+  })
+})
 
 describe('captureGain', () => {
   const gain = (fen: string, san: string) => {

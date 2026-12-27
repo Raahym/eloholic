@@ -7,7 +7,7 @@ import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openi
 import { gameAccuracies, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
 import { NOTES_VERSION, lookFrom, noteFor, wantsLook } from './coach'
-import { captureGain, offeredMaterial, plainRetreat } from './sacrifice'
+import { captureGain, lineMaterialLoss, offeredMaterial, plainRetreat } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
 import { moverMate, moverWin, ratingScale, scoreToCp } from './winChance'
@@ -165,6 +165,11 @@ export function buildReview(
       beforeCp: best && (color === 'w' ? 1 : -1) * scoreToCp(best),
       prevOpponentLoss: prevLoss,
       plainLoss: Math.max(0, epBefore - epAfter),
+      // Only decides between mistake and blunder, and needs the engine's line before the move.
+      lineLoss:
+        !playedIsBest && ratedLoss > T.inaccuracy && best?.pv?.length
+          ? lineMaterialLoss(move.before, [uci, ...(after.lines[0]?.pv ?? [])], best.pv, T.blunderPlies)
+          : undefined,
     })
 
     const bestSan = best?.move ? uciLineToSan(move.before, [best.move])[0] : undefined

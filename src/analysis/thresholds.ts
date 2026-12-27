@@ -20,16 +20,31 @@ export const THRESHOLDS = {
    */
   inaccuracy: 0.1,
   /**
-   * Blunder: a mistake that loses more than this on the plain curve, whatever the
-   * mover's rating. On the rating-scaled curve (0.25, before) strong players got
-   * twice as many blunders as chess.com gives them: 0.30 on the plain curve
-   * matches chess.com's blunder/mistake split on 82% of moves where both say one
-   * of the two (78% before), and no worse in any rating band.
+   * Blunder: a mistake that also loses material, as chess.com words it ("a very bad move that
+   * also loses material or the game"). In its own scores no blunder loses less than 0.20, and
+   * above that what separates it from a mistake is material, not the size of the loss. Here:
+   * a loss over `blunderLoss` on the mover's curve whose line ends at least `blunderMaterial`
+   * down within `blunderPlies` (lineMaterialLoss), or that lets the opponent force mate, or
+   * any loss over `blunderSure`. Fitted on 250 titled games. On 500 it hadn't seen it put
+   * right 236 labels and got 97 wrong (27 and 8 on club games), and the F1 score for Blunder
+   * went from 50 to 62 (58 to 73 on club games).
+   */
+  blunderLoss: 0.25,
+  blunderMaterial: 1,
+  blunderPlies: 6,
+  blunderSure: 0.6,
+  /**
+   * The rule before, by the size of the loss alone: more than this on the plain curve,
+   * whatever the mover's rating. Still what decides when the engine's lines are missing,
+   * and for a player rated under `blunderPlainBelow` it counts as well as the one above:
+   * chess.com's blunders for beginners don't all lose material (dropping it there changed
+   * 40 more labels, 13 for the better and 20 for the worse).
    */
   blunder: 0.3,
+  blunderPlainBelow: 1000,
   /**
-   * A mistake that loses at least this on the mover's own curve and leaves this much
-   * material hanging (offeredMaterial) is a blunder too. chess.com said so for 33 of 43.
+   * By that older rule, a mistake that loses at least this on the mover's own curve and leaves
+   * this much material hanging (offeredMaterial) is a blunder too. chess.com said so for 33 of 43.
    */
   hangingLoss: 0.3,
   hangingMaterial: 2,
