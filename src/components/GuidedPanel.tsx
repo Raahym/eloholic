@@ -7,13 +7,13 @@ import { colorName } from '../lib/chess'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 import { CoachCard } from './CoachCard'
-import { VERDICT } from './verdicts'
+import { VERDICT, replyToName, type CardReply } from './verdicts'
 
 /** What the guided review (or a retry drill) is showing. */
 export type GuideView =
   | { kind: 'playing'; review?: MoveReview }
   | { kind: 'paused'; review?: MoveReview }
-  | { kind: 'stop'; review: MoveReview; showingWhy: boolean }
+  | ({ kind: 'stop'; review: MoveReview; showingWhy: boolean } & CardReply)
   | { kind: 'ask'; target: MoveReview; hinted: boolean }
   | { kind: 'grading'; san: string }
   | { kind: 'graded'; target: MoveReview; tried: MoveReview; verdict: RetryVerdict; reason: string; reply?: string; evals?: [string, string] }
@@ -76,7 +76,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
     case 'paused':
       return view.review ? <CoachCard review={view.review} /> : null
     case 'stop':
-      return <CoachCard review={view.review} />
+      return <CoachCard review={view.review} reply={view.reply} evals={view.evals} />
     case 'ask':
       return (
         <div className="text-sm">
@@ -98,8 +98,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
           {view.evals[0]} → {view.evals[1]}
         </span>
       )
-      // The reason often names the reply already: "allows d5, which threatens the bishop on c4".
-      const reply = view.reply && !view.reason.split(/[ ,.]+/).includes(view.reply) ? view.reply : undefined
+      const reply = replyToName(view.reason, view.reply)
       // Found the engine's own move: say what it does.
       const why = view.tried.uci === view.target.bestUci && whyBest(view.target.coach, view.target.bestSan).replace(', which ', '')
       return (

@@ -26,7 +26,7 @@ import { PhoneTopBar } from '../components/PhoneBars'
 import { ReviewMenu } from '../components/ReviewMenu'
 import { ReviewSummary } from '../components/ReviewSummary'
 import { CoachCard } from '../components/CoachCard'
-import { SHOW_BETTER, noteUnderHeadline } from '../components/verdicts'
+import { SHOW_BETTER, noteUnderHeadline, type CardReply } from '../components/verdicts'
 import { NavButton } from '../components/NavButton'
 import { PlayerAvatar } from '../components/PlayerAvatar'
 import { PlayerFlag } from '../components/PlayerFlag'
@@ -697,6 +697,18 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const spoilers = offGame && (!retry || retry.shown) && !canRetryLineMove
   // The card's text follows the arrows: no "Best was Nf3." while they're hidden.
   const cardReview = review && !spoilers ? { ...review, coach: withoutAnswer(review.coach, review.bestSan) } : review
+  // A bad move of yours in the game names the reply that shows what was wrong with it and what it
+  // cost, as the card for a retry does: no such card says the label alone.
+  const cardReplyUci = !retry ? replyToBadMove(mainReview, positions[ply], myColor) : undefined
+  const scoreBefore = positions[ply - 1]?.lines[0]
+  const scoreAfter = positions[ply]?.lines[0]
+  const cardReply: CardReply =
+    mainReview && cardReplyUci
+      ? {
+          reply: uciLineToSan(mainReview.fenAfter, [cardReplyUci])[0],
+          evals: scoreBefore && scoreAfter ? [formatEval(scoreBefore), formatEval(scoreAfter)] : undefined,
+        }
+      : {}
   if (review && shownMove) {
     shapes.push({ orig: shownMove.to as Key, customSvg: { html: classBadgeSvg(review.cls), center: 'orig' } })
     highlights.set(shownMove.from, `cls-${review.cls}`)
@@ -793,13 +805,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }
   } else if (drill && stopPly) {
     const atStop = reviews?.[stopPly - 1]
-    if (atStop) guideView = { kind: 'stop', review: { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) }, showingWhy: false }
+    if (atStop) guideView = { kind: 'stop', review: { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) }, showingWhy: false, ...(atStop === mainReview ? cardReply : {}) }
   } else if (walk) {
     const atStop = walk.stop !== null ? reviews?.[walk.stop - 1] : undefined
     if (walk.playing) guideView = { kind: 'playing', review: mainReview && cardReview }
     else if (atStop) {
       const hide = RETRY_STOP_CLASSES.has(atStop.cls)
-      guideView = { kind: 'stop', review: hide ? { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) } : atStop, showingWhy: !!variation }
+      guideView = { kind: 'stop', review: hide ? { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) } : atStop, showingWhy: !!variation, ...(atStop === mainReview ? cardReply : {}) }
     }
     else if (walk.done && ply === n) {
       const side = (c: 'w' | 'b') => {
@@ -1162,7 +1174,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         ) : (
           cardReview && (
             <div className="mt-1.5 lg:hidden">
-              <CoachCard review={cardReview} />
+              <CoachCard review={cardReview} {...(cardReview && review === mainReview ? cardReply : {})} />
             </div>
           )
         )}
@@ -1262,7 +1274,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             <>
               {cardReview && (
                 <div className="hidden lg:block">
-                  <CoachCard review={cardReview} />
+                  <CoachCard review={cardReview} {...(cardReview && review === mainReview ? cardReply : {})} />
                 </div>
               )}
               {tab === 'review' && summary && ply === 0 && !variation && (

@@ -30,3 +30,17 @@ export function noteUnderHeadline({ san, cls, coach }: { san: string; cls: MoveC
   if (note.startsWith(`${san} `) && !/^(is|was) /.test(note.slice(san.length + 1))) note = note.slice(san.length + 1)
   return note === coach ? note : note.charAt(0).toUpperCase() + note.slice(1)
 }
+
+/** The opponent's best reply to a bad move (SAN), and the score before and after the move. */
+export interface CardReply {
+  reply?: string
+  evals?: [string, string]
+}
+
+/**
+ * The reply to add under a note, unless the note names it already ("allows d5, which threatens
+ * the bishop on c4"). With it, no card for a bad move says the label alone.
+ */
+export function replyToName(note: string, reply: string | undefined): string | undefined {
+  return reply && !note.split(/[ ,.]+/).includes(reply) ? reply : undefined
+}
