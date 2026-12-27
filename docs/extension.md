@@ -28,7 +28,7 @@ Nothing until you click. The button reads the page's address and, on chess.com, 
 
 chess.com's API leaves out games against its bots. For those the button reads the moves from the board and puts them after the `#` too.
 
-Once the review is open it is a page of the site like any other, and the site's [usage counts](../README.md#privacy) apply. The review's address holds the game's id, and the site's page counter (Cloudflare Web Analytics) records page addresses.
+Once the review is open it is a page of the site like any other, and the site's [usage counts](../README.md#privacy) apply. They carry no game ids, usernames or moves.
 
 The extension asks for no permissions beyond running on chess.com and lichess.org, loads no code from anywhere, and has no settings or storage.
 

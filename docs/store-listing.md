@@ -74,9 +74,6 @@ The add-on makes no network requests of its own and has no storage.
 
 The extension itself sends nothing and stores nothing. What it reads from the page (the game's id, on chess.com two usernames, a bot game's moves) only goes into the link you click, after the `#`.
 
-What happens next is the website's doing, and both stores may count it:
+What happens next is the website's doing, and a store may count it: the site downloads the game from chess.com's or lichess's public API, so the game's id or the usernames go to the site the game came from. When a browser can't reach chess.com, that request goes through the proxy on eloholic.pages.dev. The site's own usage counts carry no game ids, usernames or moves.
 
-- The site downloads the game from chess.com's or lichess's public API, so the game's id or the usernames go to the site the game came from. When a browser can't reach chess.com, that request goes through the proxy on eloholic.pages.dev.
-- The review opens at an address that holds the game's id, and the site's page counter (Cloudflare Web Analytics) records page addresses.
-
-If a store's form asks whether the extension collects "website content", the careful answer is yes, to open the game the user asked for, never sold or used for anything else. If the game's id is kept out of the page counter first, the answer for Firefox's "none" is on firmer ground.
+If a store's form asks whether the extension collects "website content", the careful answer is yes, to open the game the user asked for, never sold or used for anything else.
