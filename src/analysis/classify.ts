@@ -39,6 +39,8 @@ export interface ClassifyInput {
   materialWon?: number
   /** The move only takes an attacked piece to safety (from plainRetreat). */
   plainRetreat?: boolean
+  /** The position dictated the move (from dictatedMove): it is never great. */
+  dictated?: boolean
   /** The game's move number, counted as in the move list. */
   moveNumber?: number
   /** Evaluation before the move with best play, in centipawns from the mover's side. */
@@ -144,6 +146,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     !m.isRecapture &&
     !obviousCapture &&
     !obviousRetreat &&
+    !m.dictated &&
     m.epBefore - m.epSecond >= T.greatGap &&
     m.epSecond < (quiet ? T.greatMaxSecondQuiet : T.greatMaxSecond) &&
     m.epAfter >= T.greatMinWinAfter
