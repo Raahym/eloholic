@@ -298,7 +298,7 @@ export async function drawWeekCard(r: WeekReport, look: { boardTheme: string; pi
 
   ctx.fillStyle = FAINT
   ctx.font = `500 28px ${SANS}`
-  ctx.fillText('Free game review at eloholic.pages.dev', PAD, CARD_H - 72)
+  ctx.fillText('Free game review at eloholic.com', PAD, CARD_H - 72)
   return canvas
 }
 

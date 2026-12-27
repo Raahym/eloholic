@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { MovedNotice } from '../components/MovedNotice'
 import { NextUp } from '../components/NextUp'
 import { PgnForm } from '../components/PgnForm'
 import { db, type GameRecord } from '../db/db'
@@ -68,6 +69,7 @@ function Welcome() {
   return (
     <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-10 p-4 pt-8 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(30rem,calc(100dvh-15rem)))] lg:items-center lg:pt-10">
       <div className="space-y-6">
+        <MovedNotice />
         <div className="space-y-3">
           <h1 className="text-4xl leading-[1.08] font-semibold sm:text-5xl">Review every game you play, free.</h1>
           <p className="max-w-lg text-lg text-muted">See each mistake, find the better move, then practise it. No account and no daily limit.</p>
@@ -173,6 +175,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
 
   return (
     <div ref={setPage} className="mx-auto max-w-4xl space-y-3 px-4 py-3 lg:space-y-4 lg:pt-4">
+      <MovedNotice saved />
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div className="min-w-0 max-w-full space-y-0.5">

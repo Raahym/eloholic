@@ -2,7 +2,7 @@
 // It only reads the page's address and, on chess.com, the two players' names (so Eloholic
 // knows whose archive to look in) or a bot game's moves. Nothing is sent anywhere until you click.
 ;(() => {
-  const APP = 'https://eloholic.pages.dev'
+  const APP = 'https://eloholic.com'
 
   // lichess pages whose paths look like game ids but aren't games.
   const LICHESS_NOT_GAMES = new Set(['analysis', 'practice', 'insights', 'training', 'tutorial', 'streamer', 'calendar', 'opening', 'coordinate', 'contact', 'download', 'features', 'paste'])

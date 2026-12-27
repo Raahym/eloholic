@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Eloholic: free game review",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Adds a Review on Eloholic button to your chess.com and lichess games: every move labelled, free, no daily limit.",
-  "homepage_url": "https://eloholic.pages.dev",
+  "homepage_url": "https://eloholic.com",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -32,7 +32,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "extension@eloholic.pages.dev",
+      "id": "extension@eloholic.com",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": ["none"]
