@@ -14,7 +14,7 @@ import { PhoneTopBar } from '../components/PhoneBars'
 import { Select } from '../components/Select'
 import { SectionList } from '../components/SectionList'
 import { useSection, useSectionBack } from '../lib/section'
-import { track } from '../lib/analytics'
+import { USAGE_COUNTS, setUsageCountsOff, track, usageCountsOff } from '../lib/analytics'
 import { disableReminders, enableReminders, remindersSupported } from '../lib/reminders'
 import { Plus } from 'lucide-react'
 import { deleteMaiaModels, isMaiaCached, useMaiaStatus } from '../maia/client'
@@ -90,6 +90,7 @@ export default function SettingsPage() {
   const { hash } = useLocation()
   const fileInput = useRef<HTMLInputElement>(null)
   const [dataMsg, setDataMsg] = useState<string | null>(null)
+  const [countUsage, setCountUsage] = useState(() => !usageCountsOff())
   const threadsOk = canUseThreads()
   const cores = navigator.hardwareConcurrency || 4
 
@@ -252,6 +253,18 @@ export default function SettingsPage() {
           </button>
         </div>
         {dataMsg && <div className="text-sm text-muted">{dataMsg}</div>}
+        {USAGE_COUNTS && (
+          <Row label="Usage counts" note="Anonymous counts of which features get used. Never your games or usernames.">
+            <input
+              type="checkbox"
+              checked={countUsage}
+              onChange={(e) => {
+                setUsageCountsOff(!e.target.checked)
+                setCountUsage(e.target.checked)
+              }}
+            />
+          </Row>
+        )}
       </Section>
 
       <details className={`group lg:card lg:p-5 ${section === 'advanced' ? '' : 'max-lg:hidden'}`} open={section === 'advanced' || hash === '#advanced'}>

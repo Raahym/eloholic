@@ -55,7 +55,7 @@ Your games, reviews and stats are stored in your browser (IndexedDB), not on a s
 - **Importing** asks chess.com or lichess for the username you type. If your browser can't reach chess.com directly, the request goes through [a small proxy](functions/api/chesscom/%5B%5Bpath%5D%5D.ts) on this site.
 - **Lichess puzzles** are fetched from lichess, and the **Maia models** are downloaded from Hugging Face.
 
-The site counts anonymous usage with Cloudflare Web Analytics and PostHog, with no cookies; browsers set to Do Not Track send nothing to PostHog. See [`src/lib/analytics.ts`](src/lib/analytics.ts).
+The site counts anonymous usage with Cloudflare Web Analytics and PostHog, with no cookies; browsers set to Do Not Track send nothing to PostHog. You can also turn the PostHog counts off in Settings, under Data. See [`src/lib/analytics.ts`](src/lib/analytics.ts).
 
 ## Run it yourself
 

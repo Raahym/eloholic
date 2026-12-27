@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaptureResult } from 'posthog-js'
-import { beforeSend, scrubPath, scrubUrl } from './analytics'
+import { beforeSend, scrubPath, scrubUrl, setUsageCountsOff, usageCountsOff } from './analytics'
 
 const O = 'https://eloholic.pages.dev'
 
@@ -31,5 +31,44 @@ describe('analytics URL scrubbing', () => {
     const out = beforeSend(e, O)!
     expect(out.properties).toMatchObject({ $current_url: `${O}/review/:id`, $pathname: '/review/:id', $referrer: '$direct', $host: 'eloholic.pages.dev', games: 3 })
     expect(out.$set_once).toEqual({ $initial_current_url: `${O}/s` })
+  })
+})
+
+describe('turning usage counts off', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const storage = () => {
+    const kept = new Map<string, string>()
+    return {
+      kept,
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    }
+  }
+
+  it('is on until someone turns it off, and remembers the choice', () => {
+    const s = storage()
+    vi.stubGlobal('localStorage', s)
+    expect(usageCountsOff()).toBe(false)
+    setUsageCountsOff(true)
+    expect(usageCountsOff()).toBe(true)
+    expect([...s.kept.keys()]).toEqual(['eloholic.usage.off'])
+    setUsageCountsOff(false)
+    expect(usageCountsOff()).toBe(false)
+    expect(s.kept.size).toBe(0)
+  })
+
+  it('stays on where storage is blocked', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+      removeItem: () => {},
+    })
+    expect(usageCountsOff()).toBe(false)
+    expect(() => setUsageCountsOff(true)).not.toThrow()
   })
 })
