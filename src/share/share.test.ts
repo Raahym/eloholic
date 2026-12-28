@@ -46,12 +46,23 @@ describe('share links', () => {
   beforeAll(() => loadBook())
 
   it('strips clocks, comments and extra headers', () => {
-    const pgn = `[Event "Live"]\n[Site "Chess.com"]\n[White "a"]\n[Black "b"]\n[Result "1-0"]\n[ECOUrl "https://x"]\n\n1. e4 {[%clk 0:03:00]} e5 {[%clk 0:03:00]} 1-0`
+    const pgn = `[Event "Live"]\n[Site "Chess.com"]\n[White "a"]\n[Black "b"]\n[Result "1-0"]\n[Timezone "UTC"]\n\n1. e4 {[%clk 0:03:00]} e5 {[%clk 0:03:00]} 1-0`
     const out = compactPgn(pgn)
     expect(out).not.toContain('clk')
-    expect(out).not.toContain('ECOUrl')
+    expect(out).not.toContain('Timezone')
     expect(out).toContain('[White "a"]')
     expect(out).toMatch(/1\. e4 e5/)
+  })
+
+  it("keeps chess.com's opening link, so the Book labels stay the same", async () => {
+    // Its book ended after 2...e6 in this game; ours knows the two moves after it as well.
+    const pgn = '[ECOUrl "https://www.chess.com/openings/Indian-Game-2.c4-e6"]\n\n1. d4 Nf6 2. c4 e6 3. Nf3 d5 4. Nc3 *'
+    const game = parseGame(pgn)
+    const evals = game.fens.map((): PositionEval => ({ depth: 16, source: 'engine', lines: [{ move: 'a2a3', pv: ['a2a3'], cp: 20 }] }))
+    const labels = buildReview(game, evals).moves.map((m) => m.cls === 'book')
+    expect(labels).toEqual([true, true, true, true, false, false, false])
+    const back = await decodeShare(await encodeShare({ pgn, positions: evals }))
+    expect(buildReview(parseGame(back.pgn), back.positions!).moves.map((m) => m.cls === 'book')).toEqual(labels)
   })
 
   it('round-trips a reviewed game and gives identical classifications', async () => {

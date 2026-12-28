@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getPool } from '../engine/pool'
 import type { PositionEval } from '../engine/types'
 import { fenKey, moveToUci, parseUci } from '../lib/chess'
-import { loadBook } from '../openings/book'
+import { isBookPosition, loadBook } from '../openings/book'
 import { useSettings } from '../settings'
 import { lookFrom, noteFor, wantsLook } from './coach'
-import { LOOK_EXTRA_DEPTH, buildReview, evaluatePosition, type ParsedGame } from './reviewGame'
+import { LOOK_EXTRA_DEPTH, bookPositions, buildReview, evaluatePosition, type ParsedGame } from './reviewGame'
 import type { MoveReview, SecondLook } from './types'
 
 /** How many of a side line's first moves are the game's own (a retry of the move played, say). */
@@ -66,7 +66,10 @@ export function reviewVariation(
   // The game's own moves keep their saved verdicts; only where the line leaves it is classified.
   const same = gameMoves(game, basePly, ucis)
   const redo = new Set(Array.from({ length: known }, (_, k) => basePly + k).filter((i) => i >= basePly + same || !saved.moves[i]))
-  return buildReview(spliced, evals, { moves: saved.moves, redo }).moves.slice(basePly)
+  // A chess.com game says where chess.com's book ends in the game, not in a line off it: past
+  // the game's own moves our book alone decides.
+  const book = [...bookPositions(game).slice(0, basePly + same + 1), ...line.slice(same).map((m) => isBookPosition(m.after))]
+  return buildReview(spliced, evals, { moves: saved.moves, redo }, book).moves.slice(basePly)
 }
 
 /**

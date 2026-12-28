@@ -31,6 +31,8 @@ const KEEP_HEADERS = [
   'Termination',
   'SetUp',
   'FEN',
+  // Says where chess.com's opening book ends in the game: the Book labels follow it.
+  'ECOUrl',
 ]
 /** Telling a blunder from a mistake takes 6 plies (THRESHOLDS.blunderPlies), the coach 4; longer lines only make links longer. */
 const PV_PLIES = 6

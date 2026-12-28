@@ -3,7 +3,7 @@ import { db } from '../db/db'
 import type { Searcher } from '../engine/pool'
 import type { PositionEval } from '../engine/types'
 import { fenKey, moveToUci, uciLineToSan } from '../lib/chess'
-import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
+import { identifyOpening, isBookPosition, isNamedLine, linkedBookEnd, loadBook } from '../openings/book'
 import { gameAccuracies, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
 import { NOTES_VERSION, lookFrom, noteFor, wantsLook } from './coach'
@@ -88,15 +88,40 @@ export async function evaluatePosition(fen: string, s: EvalSettings): Promise<Po
 }
 
 /**
+ * Which of a game's positions are theory: `fens[i]` is in the book when the answer's `[i]` is true.
+ *
+ * Our book is the positions master games reach often. A game from chess.com also says where
+ * chess.com's book ends in it (`linkedBookEnd`), and that is used two ways. Nothing after that
+ * move is theory. And when our book stops a few moves short of it, the moves in between are
+ * theory too: the game is still in the book there, and our list just ends sooner.
+ *
+ * On 1,005 games labelled by chess.com our book alone missed 548 of its 7,440 Book moves and
+ * called 461 others Book; with the link it misses 179 and has 370 extra (2026-12-28). The
+ * moves of a game that left the book early and came back by another order are the ones still
+ * wrong, so a long gap is left alone: see `bookLinkGap`.
+ */
+export function bookPositions(game: ParsedGame): boolean[] {
+  const known = game.fens.map((fen) => isBookPosition(fen))
+  // The link counts moves from the usual starting position.
+  const end = game.headers.FEN ? undefined : linkedBookEnd(game.headers.ECOUrl)
+  if (end === undefined || end > game.moves.length) return known
+  const ours = known.lastIndexOf(true, end)
+  const carry = ours >= 0 && end - ours <= T.bookLinkGap
+  return known.map((inBook, i) => i <= end && (inBook || (carry && i > ours)))
+}
+
+/**
  * Turn per-position evals into per-move classifications and a summary. Pure.
  * With `reuse`, moves outside `redo` are taken from an earlier build of the same
  * game rather than classified again (the costly part: each near-best move gets a
- * scan of every legal move for sacrifices).
+ * scan of every legal move for sacrifices). `book` says which positions are theory,
+ * for a line that isn't all the game's own.
  */
 export function buildReview(
   game: ParsedGame,
   evals: PositionEval[],
   reuse?: { moves: MoveReview[]; redo: Set<number> },
+  book = bookPositions(game),
 ): { moves: MoveReview[]; notes: number; summary: ReviewSummary } {
   const reviews: MoveReview[] = []
   let prevLoss: number | undefined
@@ -129,7 +154,7 @@ export function buildReview(
     const playedIsBest = !!best && best.move === uci
     const legalMoves = new Chess(move.before).moves().length
     // A game can leave theory and come back to it by another move order.
-    const isBook = isBookPosition(move.before) && isBookPosition(move.after)
+    const isBook = book[i] && book[i + 1]
     const unnamedBook = isBook && !isNamedLine(move.after)
     const prev = game.moves[i - 1]
     const isRecapture = !!prev?.captured && !!move.captured && prev.to === move.to
