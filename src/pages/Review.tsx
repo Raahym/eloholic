@@ -25,6 +25,7 @@ import type { MenuItem } from '../components/MoreMenu'
 import { PhoneTopBar } from '../components/PhoneBars'
 import { ReviewMenu } from '../components/ReviewMenu'
 import { ReviewSummary } from '../components/ReviewSummary'
+import { ReviewWait } from '../components/ReviewWait'
 import { CoachCard } from '../components/CoachCard'
 import { SHOW_BETTER, noteUnderHeadline, type CardReply } from '../components/verdicts'
 import { NavButton } from '../components/NavButton'
@@ -173,7 +174,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [orientation, setOrientation] = useState<'white' | 'black'>(() =>
     search.get('o') === 'b' ? 'black' : search.get('o') === 'w' ? 'white' : (game.userColor ?? 'white'),
   )
-  const [progress, setProgress] = useState<ReviewProgress | null>(null)
+  // A game with no review starts one as it opens: say so from the first frame, not after a flash of "Start review".
+  const [progress, setProgress] = useState<ReviewProgress | null>(() => (savedAnalysis ? null : { done: 0, total: parsed.fens.length }))
   const [partial, setPartial] = useState<PositionEval[]>([])
   const [error, setError] = useState<string | null>(null)
   const [liveOn, setLiveOn] = useState(true)
@@ -951,6 +953,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           : 'This review is from an older version, which scored endgames less reliably.'
       } It's being checked again at depth ${redoAt ?? settings.analysisDepth}, which can change some labels.`
     : undefined
+  // A running review says so in the same words wherever it shows. Someone new read the old thin
+  // bar ("Analysing positions", then a greyed "Finishing 40%" button) as a review that didn't work.
+  const waiting = !progress
+    ? null
+    : reviewing
+      ? { title: 'Reviewing your game', note: 'Please wait, this can take a minute.', fraction: reviewFraction(progress) }
+      : { title: 'Finishing your review', note: "Please wait, Start review appears when it's done.", fraction: reviewFraction(progress) }
+  /** On the summary, the redo of a quick review stands where the buttons that wait for it will be. */
+  const startWait = refining && waiting && ply === 0 && !variation ? <ReviewWait {...waiting} compact hint={finishingTitle} className="min-w-0 flex-1" /> : null
   /** While you're on a line of your own: take moves back, put them back, or return to the game. */
   const lineControls = (
     <>
@@ -992,22 +1003,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         </div>
       </>
     )
-  } else if (reviewing && progress) {
+  } else if (reviewing) {
+    // What the review is doing is said under the board; the game can be stepped through meanwhile.
     footer = (
-      <>
-        {arrows}
-        <div className="min-w-0 flex-1 space-y-1 text-xs text-muted">
-          <div className="flex justify-between">
-            <span>Analysing positions…</span>
-            <span className="tabular-nums">
-              {progress.done}/{progress.total}
-            </span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-            <div className="h-full origin-left bg-accent transition-transform" style={{ transform: `scaleX(${progress.done / progress.total})` }} />
-          </div>
-        </div>
-      </>
+      <div className="flex flex-1 justify-center gap-2">
+        <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
+        <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
+      </div>
     )
   } else if (!summary) {
     footer = (
@@ -1021,13 +1023,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   } else if (variation) {
     footer = lineControls
   } else if (ply === 0) {
-    footer = (
+    footer = startWait ?? (
       <>
-        <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk} disabled={refining}>
-          {finishing ?? 'Start review'}
+        <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
+          Start review
         </button>
         {retryQueue.length > 0 && (
-          <button className="btn-ghost flex-1 whitespace-nowrap py-3" onClick={startDrill} disabled={refining}>
+          <button className="btn-ghost flex-1 whitespace-nowrap py-3" onClick={startDrill}>
             Retry mistakes ({retryQueue.length})
           </button>
         )}
@@ -1178,6 +1180,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </div>
           )
         )}
+        {/* Phones: a first review says that it's running here, where its comments on the moves will be. */}
+        {reviewing && waiting && (
+          <div className="mt-1.5 rounded-lg bg-black/5 p-3 short:mt-0.5 lg:hidden dark:bg-white/5">
+            <ReviewWait {...waiting} />
+          </div>
+        )}
         {error && !summary && <div className="mt-2 text-sm text-[var(--ink-blunder)] lg:hidden">{error}</div>}
         {/* Off the game a phone gets the engine's best line; the Moves sheet has them all. */}
         {offGame && !drill && tab === 'review' && liveOn && !chess.isGameOver() && (
@@ -1223,26 +1231,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             autoplay, and would otherwise carry the Pause button with it. */}
         {guidePanel && <div className="hidden border-b border-black/5 p-4 pb-3 lg:block dark:border-white/5">{guidePanel}</div>}
         <div className={`no-scrollbar flex-1 space-y-4 lg:overflow-y-auto lg:p-4 ${phoneSheet ? 'overflow-y-auto px-4 py-3' : 'px-2.5 py-1'}`}>
-          {reviewing && progress && (
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="font-medium">Analysing positions…</span>
-                <span className="text-muted">
-                  {progress.done}/{progress.total}
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-                <div
-                  className="h-full origin-left bg-accent transition-transform"
-                  style={{ transform: `scaleX(${progress.done / progress.total})` }}
-                />
-              </div>
-              <div className="text-xs text-muted">
-                {settings.engine}, depth {settings.analysisDepth}
-              </div>
-            </div>
-          )}
-          {/* On the summary the Start review button shows this; browsing the moves, a phone's Review button does. */}
+          {reviewing && waiting && <ReviewWait {...waiting} />}
+          {/* On the summary this is said where Start review will be; browsing the moves, a phone's Review button shows it. */}
           {refining && progress && !guidePanel && !atSummary && (
             <div className="space-y-1 max-lg:hidden" title={finishingTitle}>
               <div className="text-xs text-muted tabular-nums">{finishing}</div>
@@ -1314,19 +1304,23 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         {/* Phones have these in the footer. */}
         {tab === 'review' && summary && !guidePanel && (
           <div className="hidden gap-2 border-t border-black/5 p-3 lg:flex dark:border-white/5">
-            {ply === 0 && !variation ? (
-              <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk} disabled={refining} title={finishingTitle}>
-                {finishing ?? 'Start review'}
-              </button>
-            ) : (
-              <button className="btn-ghost flex-1" onClick={() => goto(0)}>
-                Summary
-              </button>
-            )}
-            {retryQueue.length > 0 && (
-              <button className="btn-ghost flex-1" onClick={startDrill} disabled={refining} title={finishingTitle}>
-                Retry mistakes ({retryQueue.length})
-              </button>
+            {startWait ?? (
+              <>
+                {ply === 0 && !variation ? (
+                  <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
+                    Start review
+                  </button>
+                ) : (
+                  <button className="btn-ghost flex-1" onClick={() => goto(0)}>
+                    Summary
+                  </button>
+                )}
+                {retryQueue.length > 0 && (
+                  <button className="btn-ghost flex-1" onClick={startDrill} disabled={refining} title={finishingTitle}>
+                    Retry mistakes ({retryQueue.length})
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}
