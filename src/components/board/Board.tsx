@@ -6,6 +6,7 @@ import type { Key } from '@lichess-org/chessground/types'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../lib/motion'
 import { useSettings } from '../../settings'
+import { outOfStep, type Size } from './size'
 
 export type Promotion = 'q' | 'r' | 'b' | 'n'
 
@@ -47,6 +48,37 @@ export function Board(props: BoardProps) {
   const chosenMs = useSettings((s) => s.animationMs)
   const animationMs = useReducedMotion() ? 0 : chosenMs
   const [promo, setPromo] = useState<{ from: string; to: string; color: 'white' | 'black' } | null>(null)
+  /** chessground last measured the board while it was hidden, so the size it holds is 0. */
+  const hidden = useRef(false)
+  /** The board's box as the browser last reported it. */
+  const box = useRef<Size | null>(null)
+  /** A box at which a rebuild didn't help, so it isn't tried again and again. */
+  const stuck = useRef<string | null>(null)
+  const check = useRef(0)
+
+  /*
+   * chessground places the pieces in pixels, from a board size it measured earlier and keeps. Measured
+   * while hidden (a phone's summary page hides the board) that size is 0 wide, and it is only measured
+   * again when the browser reports a new one. Left to that, a review on an iPhone came back with a
+   * full-size board and every piece on the a-file. So compare the size it holds with the board's box,
+   * and rebuild the board when they differ.
+   */
+  const resync = (around: Size | null) => {
+    const a = api.current
+    if (!a || !around) return
+    const off = outOfStep(a.state.dom.bounds(), around, window.devicePixelRatio)
+    if (off === null) return
+    hidden.current = false
+    const at = `${around.width}x${around.height}`
+    if (!off || stuck.current === at) return
+    a.redrawAll()
+    stuck.current = outOfStep(a.state.dom.bounds(), around, window.devicePixelRatio) ? at : null
+  }
+  /** Next frame: outside the browser's size report, and after chessground has drawn. */
+  const checkSoon = () => {
+    cancelAnimationFrame(check.current)
+    check.current = requestAnimationFrame(() => resync(box.current))
+  }
 
   const config = (): Config => ({
     fen: props.fen,
@@ -88,7 +120,27 @@ export function Board(props: BoardProps) {
       },
     })
     last.current = null
-    return () => api.current?.destroy()
+    // chessground has just measured the board, so this reads the size it kept.
+    const kept = api.current.state.dom.bounds()
+    hidden.current = !kept.width || !kept.height
+    box.current = null
+    stuck.current = null
+    const sizes =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(([entry]) => {
+            const { width, height } = entry.contentRect
+            box.current = { width, height }
+            stuck.current = null
+            if (!width || !height) hidden.current = true
+            else checkSoon()
+          })
+    sizes?.observe(el.current)
+    return () => {
+      sizes?.disconnect()
+      cancelAnimationFrame(check.current)
+      api.current?.destroy()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coordinates])
 
@@ -98,11 +150,15 @@ export function Board(props: BoardProps) {
   const shapesKey = JSON.stringify(props.shapes ?? [])
   const highlightsKey = props.highlights ? [...props.highlights].join(';') : ''
   useEffect(() => {
+    // Back on the page after being hidden: put the board right before the browser paints it.
+    // Asking whether it is shown is cheap; measuring it lays the page out, so only then.
+    if (hidden.current && el.current && (el.current.checkVisibility?.() ?? true)) resync(el.current.getBoundingClientRect())
     const deps = [props.fen, props.orientation, props.lastMove?.join(), props.check, props.turnColor, props.dests, shapesKey, highlightsKey, animationMs]
     if (!dirty.current && last.current && deps.every((d, i) => Object.is(d, last.current!.deps[i]))) return
     last.current = { deps }
     dirty.current = false
     api.current?.set(config())
+    checkSoon()
   })
 
   const choose = (p: Promotion | null) => {
