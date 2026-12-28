@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, type Settings } from '../settings'
+import { DEFAULT_SETTINGS, SETTINGS_VERSION, type Settings } from '../settings'
 import { mergeSettings, settingsToCarry } from './backup'
 
 const me = { platform: 'chesscom', username: 'me' } as const
@@ -25,6 +25,15 @@ describe('settings in a backup', () => {
     const other = { platform: 'lichess', username: 'me2' } as const
     const mine: Settings = { ...DEFAULT_SETTINGS, accounts: [other, me], uiTheme: 'dark' }
     expect(mergeSettings(mine, settingsToCarry(old))).toEqual({ accounts: [other, me], friends: [friend] })
+  })
+
+  it('an older backup cannot turn best-move arrows off: they were off by default then', () => {
+    const before = settingsToCarry({ ...old, showBestArrow: false, showReplyArrow: false })
+    const got = mergeSettings(DEFAULT_SETTINGS, before, 11)
+    expect(got).not.toHaveProperty('showBestArrow')
+    expect(got).toMatchObject({ showReplyArrow: false, uiTheme: 'light' })
+    // One made since then says what was chosen.
+    expect(mergeSettings(DEFAULT_SETTINGS, before, SETTINGS_VERSION)).toMatchObject({ showBestArrow: false })
   })
 
   it('ignores a file with no settings, or with nonsense in them', () => {
