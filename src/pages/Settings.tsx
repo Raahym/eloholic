@@ -179,7 +179,7 @@ export default function SettingsPage() {
         <Row label="Coordinates">
           <input type="checkbox" checked={s.coordinates} onChange={(e) => s.set({ coordinates: e.target.checked })} />
         </Row>
-        <Row label="Best-move arrows">
+        <Row label="Best-move arrows" note="A blue arrow shows the engine's best move when you explore a line. A review never shows it on the game's own moves.">
           <input type="checkbox" checked={s.showBestArrow} onChange={(e) => s.set({ showBestArrow: e.target.checked })} />
         </Row>
         <Row label="Reply arrows" note="In a review, a red arrow shows the best reply to your bad moves.">

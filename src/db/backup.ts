@@ -1,6 +1,6 @@
 import { useSeen } from '../lib/seen'
 import { addDays, loadLog, type DailyLog } from '../puzzles/daily'
-import { DEFAULT_SETTINGS, useSettings, type Account, type Settings } from '../settings'
+import { DEFAULT_SETTINGS, SETTINGS_VERSION, useSettings, type Account, type Settings } from '../settings'
 import { exportData, importData, type BackupData } from './db'
 
 /**
@@ -13,8 +13,13 @@ import { exportData, importData, type BackupData } from './db'
 const LEFT_OUT = ['lichessToken', 'threads', 'hash', 'reminders'] as const
 type Carried = Omit<Settings, (typeof LEFT_OUT)[number]>
 
+/** Backups made before they said which version their settings are from. */
+const UNMARKED_VERSION = 11
+
 interface Local {
   settings: Carried
+  /** The version of those settings (SETTINGS_VERSION when the file was made). */
+  settingsVersion?: number
   seen: { ids: string[]; since: number }
   daily: DailyLog
 }
@@ -40,9 +45,10 @@ const withNew = (mine: Account[], theirs: Account[]) => [
 /**
  * This browser's settings after importing a backup's. A browser with no accounts takes the
  * backup's settings whole: it's a new device, or the site's new address. One that's set up
- * keeps its own and only gains the accounts and friends it lacks.
+ * keeps its own and only gains the accounts and friends it lacks. `version` is the version the
+ * backup's settings are from.
  */
-export function mergeSettings(mine: Settings, theirs: unknown): Partial<Settings> {
+export function mergeSettings(mine: Settings, theirs: unknown, version = SETTINGS_VERSION): Partial<Settings> {
   if (!theirs || typeof theirs !== 'object') return {}
   const from = theirs as Record<string, unknown>
   const accounts = withNew(mine.accounts, accountsIn(from.accounts))
@@ -50,6 +56,9 @@ export function mergeSettings(mine: Settings, theirs: unknown): Partial<Settings
   if (mine.accounts.length > 0) return { accounts, friends }
   const out: Record<string, unknown> = {}
   for (const [key, own] of Object.entries(settingsToCarry(DEFAULT_SETTINGS))) {
+    // Before version 12 best-move arrows were off by default: such a file's "off" isn't a choice
+    // to bring along (see migrateSettings).
+    if (key === 'showBestArrow' && version < 12) continue
     // Only settings this version knows, with a value of the right kind.
     if (typeof from[key] === typeof own && !Array.isArray(own)) out[key] = from[key]
   }
@@ -58,9 +67,9 @@ export function mergeSettings(mine: Settings, theirs: unknown): Partial<Settings
 
 function importLocal(local: unknown) {
   if (!local || typeof local !== 'object') return
-  const { settings, seen, daily } = local as Partial<Local>
+  const { settings, settingsVersion, seen, daily } = local as Partial<Local>
   const fresh = useSettings.getState().accounts.length === 0
-  useSettings.setState(mergeSettings(useSettings.getState(), settings))
+  useSettings.setState(mergeSettings(useSettings.getState(), settings, typeof settingsVersion === 'number' ? settingsVersion : UNMARKED_VERSION))
   if (seen && Array.isArray(seen.ids)) {
     const theirs = seen.ids.filter((id) => typeof id === 'string')
     const mine = useSeen.getState()
@@ -74,6 +83,7 @@ function importLocal(local: unknown) {
 export async function exportBackup(): Promise<Blob> {
   const local: Local = {
     settings: settingsToCarry(useSettings.getState()),
+    settingsVersion: SETTINGS_VERSION,
     seen: { ids: useSeen.getState().ids, since: useSeen.getState().since },
     daily: loadLog(),
   }

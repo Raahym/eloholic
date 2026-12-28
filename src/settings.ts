@@ -33,6 +33,11 @@ export interface Settings {
   /** Move and game sounds. */
   sound: boolean
   volume: number
+  /**
+   * A blue arrow for the engine's best move: in a line you explore in a review, on the analysis
+   * board and after a puzzle. Never on the game's own positions in a review, where it would give
+   * the answer away, so there's nothing for "off" to protect: it's on unless you turn it off.
+   */
   showBestArrow: boolean
   /** In a review, a red arrow for the opponent's best reply to a bad move of yours. */
   showReplyArrow: boolean
@@ -80,7 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiTheme: 'dark',
   sound: true,
   volume: 0.7,
-  showBestArrow: false,
+  showBestArrow: true,
   showReplyArrow: true,
   importLimit: 2000,
   lichessToken: '',
@@ -90,6 +95,36 @@ export const DEFAULT_SETTINGS: Settings = {
   maiaModel: 'small',
   maiaRating: 1500,
   reminders: false,
+}
+
+/** The version saved settings are at. A change that old saved settings need fixing for raises it, with a step in migrateSettings. */
+export const SETTINGS_VERSION = 12
+
+/**
+ * Settings saved by version `version`, brought up to date.
+ * v2 added `friends`. v6 removed sound: drop the old sound settings.
+ * v7 removed achievements: drop the pop-up setting.
+ * v8 brought sound back (Eloholic's own set), on by default.
+ * v9 merged review and live depth into one analysis strength, kept from the review depth.
+ * v10 removed endgame tablebase lookups, and v11 lichess's opening scores: drop their settings.
+ * v12 turns best-move arrows back on. They were off by default for a few days, and saved settings
+ * can't tell that default from a choice. With them off a line explored in a review showed no arrow
+ * for the best move, which looked broken, so everyone gets them back and can turn them off again.
+ */
+export function migrateSettings(state: unknown, version: number): Record<string, unknown> {
+  const s = { ...(state as Record<string, unknown>) }
+  s.analysisDepth ??= s.reviewDepth ?? DEFAULT_SETTINGS.analysisDepth
+  delete s.reviewDepth
+  delete s.liveDepth
+  s.friends ??= []
+  delete s.soundSet
+  s.sound ??= DEFAULT_SETTINGS.sound
+  s.volume ??= DEFAULT_SETTINGS.volume
+  delete s.achievementPopups
+  delete s.useTablebase
+  delete s.useCloud
+  if (version < 12) s.showBestArrow = true
+  return s
 }
 
 interface SettingsStore extends Settings {
@@ -121,26 +156,10 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'chess-analysis-settings',
-      version: 11,
-      // v2 added `friends`. v6 removed sound: drop the old sound settings.
-      // v7 removed achievements: drop the pop-up setting.
-      // v8 brought sound back (Eloholic's own set), on by default.
-      // v9 merged review and live depth into one analysis strength, kept from the review depth.
-      // v10 removed endgame tablebase lookups, and v11 lichess's opening scores: drop their settings.
-      migrate: (state) => {
-        const s = { ...(state as Record<string, unknown>) }
-        s.analysisDepth ??= s.reviewDepth ?? DEFAULT_SETTINGS.analysisDepth
-        delete s.reviewDepth
-        delete s.liveDepth
-        s.friends ??= []
-        delete s.soundSet
-        s.sound ??= DEFAULT_SETTINGS.sound
-        s.volume ??= DEFAULT_SETTINGS.volume
-        delete s.achievementPopups
-        delete s.useTablebase
-        delete s.useCloud
+      version: SETTINGS_VERSION,
+      migrate: (state, version) => {
         localStorage.removeItem('achievements-seen')
-        return s as unknown as SettingsStore
+        return migrateSettings(state, version) as unknown as SettingsStore
       },
     },
   ),
