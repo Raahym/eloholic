@@ -252,7 +252,8 @@ export const RECHECK_EXTRA_DEPTH = 4
 /**
  * Moves whose verdict a deeper search could change, as move indexes: a sacrifice
  * the engine doesn't rank first (shallow searches underrate sacrifices, so this is
- * where brilliant moves get lost), or a near-tie where the played move came second.
+ * where brilliant moves get lost), or a near-tie where the played move came second
+ * (THRESHOLDS.recheckLoss).
  */
 export function movesToRecheck(evals: PositionEval[], moves: MoveReview[]): number[] {
   const out: number[] = []
@@ -260,7 +261,7 @@ export function movesToRecheck(evals: PositionEval[], moves: MoveReview[]): numb
     if (r.cls === 'book' || r.cls === 'forced' || !r.bestUci || r.bestUci === r.uci) return
     const loss = r.epBefore - r.epAfter
     if (loss > T.inaccuracy) return
-    const nearTie = loss <= T.excellent && evals[i]?.lines[1]?.move === r.uci
+    const nearTie = loss <= T.recheckLoss && evals[i]?.lines[1]?.move === r.uci
     if (nearTie || offeredMaterial(r.fenBefore, r.fenAfter, r.uci.slice(2, 4)) >= T.brilliantMinSacrifice) out.push(i)
   })
   return out

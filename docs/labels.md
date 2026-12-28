@@ -17,7 +17,7 @@ The curve is steeper for stronger players, so the same slip costs a 2400 more th
 | Brilliant | A sacrifice of two points of material or more that is the best move, or within 5% of it, and leaves you at 45% or better. Not when another move was already winning by eight pawns. |
 | Great | The engine's first choice, when the next best move is at least 10% worse and doesn't win as well. |
 | Best | The engine's first choice. |
-| Excellent | Loses up to 3%. |
+| Excellent | Loses up to 2.5%. |
 | Good | Loses up to 5%. |
 | Book | A position from master games in the opening book. A game from chess.com also says where chess.com's own book ends in it, and Book ends there too. |
 | Inaccuracy | Loses up to 10%. |
@@ -54,8 +54,8 @@ A new rule is fitted on 250 of the titled games. It then has to hold on the 500 
 
 On the 500 titled games no rule was fitted on (37,965 moves):
 
-- **68.6%** of moves get the same label.
-- **88.1%** get the same label or the one next to it, such as Excellent for Best.
+- **68.7%** of moves get the same label.
+- **88.0%** get the same label or the one next to it, such as Excellent for Best.
 - **84.1%** agree on the six marks: whether a move is a Brilliant, Great, Inaccuracy, Mistake, Miss or Blunder, and which.
 
 By label:
@@ -65,8 +65,8 @@ By label:
 | Brilliant | 641 | 664 | 517 | 81% | 78% |
 | Great | 1,825 | 1,362 | 1,085 | 59% | 80% |
 | Best | 14,411 | 14,994 | 11,714 | 81% | 78% |
-| Excellent | 6,639 | 7,182 | 3,789 | 57% | 53% |
-| Good | 2,806 | 2,081 | 837 | 30% | 40% |
+| Excellent | 6,639 | 6,807 | 3,679 | 55% | 54% |
+| Good | 2,806 | 2,456 | 954 | 34% | 39% |
 | Book | 3,684 | 3,772 | 3,586 | 97% | 95% |
 | Inaccuracy | 2,331 | 2,859 | 1,088 | 47% | 38% |
 | Mistake | 3,232 | 2,848 | 1,831 | 57% | 64% |
@@ -77,7 +77,7 @@ By label:
 On the other sets:
 
 - 250 titled games used for fitting: 68.9% the same label.
-- 19 low-rated games: 66.1% the same label.
+- 19 low-rated games: 66.4% the same label.
 - 100 Brilliants: we find 86.
 - Games with marks only: of chess.com's marks, we give the same one to 59.4% in 91 club games, 62.4% in 282 Titled Tuesday games and 67.7% in 90 PogChamps games.
 
@@ -87,7 +87,7 @@ On the other sets:
 
 **The engine is different.** chess.com scores positions with its own engine on its servers. Eloholic runs a small Stockfish in your browser. When we put chess.com's own scores and best moves in place of ours, on titled games where they are known, the same rules reached about 83%, against 67% with our engine at the time. That makes the engine the largest part of the gap, not the rules. Searching deeper didn't help: on one set, depth 18 agreed a little less than depth 16 and took 2.5 to 3 times as long. The full-size Stockfish, tried on 17 games, didn't bring the labels closer either.
 
-**The fine labels are close calls.** Three in five disagreements are between neighbouring labels. Best against Excellent alone is 32% of them. Excellent and Good are two points of winning chances apart, and our engine's score for a position is on average about three points away from chess.com's. Good is our weakest label.
+**The fine labels are close calls.** Three in five disagreements are between neighbouring labels. Best against Excellent alone is 31% of them. Excellent and Good are two and a half points of winning chances apart, and our engine's score for a position is on average about three points away from chess.com's. Good is our weakest label.
 
 **Little is known about club players.** Games with every move labelled are nearly all between titled players. For players rated 1000 to 2000 we know only the marks, in 91 games. So for them Best, Excellent and Good rest on what holds for titled and low-rated players.
 

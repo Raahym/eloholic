@@ -148,6 +148,8 @@ describe('classification', () => {
   }
   it('uses loss bands', () => {
     expect(lossBand(0.01)).toBe('excellent')
+    expect(lossBand(0.025)).toBe('excellent')
+    expect(lossBand(0.026)).toBe('good')
     expect(lossBand(0.04)).toBe('good')
     expect(lossBand(0.08)).toBe('inaccuracy')
     expect(lossBand(0.15)).toBe('mistake')
@@ -560,6 +562,33 @@ describe('phases', () => {
     expect(phaseGrade(95)).toBe('best')
     expect(phaseGrade(72)).toBe('good')
     expect(phaseGrade(30)).toBe('mistake')
+  })
+})
+
+describe('the second look', () => {
+  it("goes to a close second choice of the engine's, whatever its label", async () => {
+    const { buildReview, movesToRecheck, parseGame } = await import('./reviewGame')
+    const game = parseGame('[SetUp "1"]\n[FEN "4k3/pppp1ppp/8/8/8/8/PPPP1PPP/4K3 w - - 0 1"]\n\n1. a3')
+    const before: PositionEval = {
+      depth: 16,
+      source: 'engine',
+      lines: [
+        { move: 'd2d4', pv: ['d2d4'], cp: 50 },
+        { move: 'a2a3', pv: ['a2a3'], cp: 30 },
+      ],
+    }
+    const after = (cp: number): PositionEval => ({ depth: 16, source: 'engine', lines: [{ move: 'd7d5', pv: ['d7d5'], cp }] })
+    // 1.a3 loses 2.75%: Good, and close enough to the engine's choice to search again.
+    const close = [before, after(20)]
+    const moves = buildReview(game, close).moves
+    expect(moves[0].cls).toBe('good')
+    expect(movesToRecheck(close, moves)).toEqual([0])
+    // Losing 3.2% it is too far behind,
+    const far = [before, after(15)]
+    expect(movesToRecheck(far, buildReview(game, far).moves)).toEqual([])
+    // and so is a move the engine didn't rank second.
+    const third = [{ ...before, lines: [before.lines[0], { move: 'e2e4', pv: ['e2e4'], cp: 30 }] }, after(20)]
+    expect(movesToRecheck(third, buildReview(game, third).moves)).toEqual([])
   })
 })
 

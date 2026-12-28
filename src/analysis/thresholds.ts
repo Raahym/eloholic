@@ -6,8 +6,17 @@
  * other half (npm run bench:classify).
  */
 export const THRESHOLDS = {
-  /** Upper bounds of each loss band. */
-  excellent: 0.03,
+  /**
+   * Upper bounds of each loss band.
+   *
+   * Excellent was 0.03 until 2026-12-28. At 0.025 as many moves get chess.com's label (500
+   * titled games: 117 put right, 110 made wrong; 19 low-rated games: 14 and 8), and the counts
+   * in a review's summary are closer to chess.com's. Per player we gave 0.54 Excellent too many
+   * and 0.72 Good too few in the titled games, now 0.17 and 0.35; in the low-rated ones 2.05
+   * and 2.53, now 1.21 and 1.68. At 0.02 the counts are closer still, but labels are lost on
+   * every set.
+   */
+  excellent: 0.025,
   good: 0.05,
   /**
    * Tried 2026-12-21 (742 games, base 15827 agreed): 0.08 "agrees" more (15917),
@@ -173,4 +182,16 @@ export const THRESHOLDS = {
    * often left the book and come back by another order than outrun our list.
    */
   bookLinkGap: 6,
+  /**
+   * A move the engine ranked second gets a deeper second look (movesToRecheck) when it lost at
+   * most this much on the plain curve: the deeper search often makes it the best move. On 750
+   * titled games a look put 11 labels right for every 100 such moves up to here, and under 2
+   * from here to 0.10 (1,829 moves).
+   *
+   * Moves the engine scored the same as its own choice gain nothing from it (2,427 of them:
+   * 41 more labels made wrong than put right). They are still looked at: leaving out the ones
+   * already called Best gave each titled player 0.4 more Best moves than before, and we give
+   * 0.6 too many as it is.
+   */
+  recheckLoss: 0.03,
 } as const
