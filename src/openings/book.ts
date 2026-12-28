@@ -24,6 +24,29 @@ export function isBookPosition(fen: string): boolean {
   return loaded?.masters.has(fenKey(fen)) ?? false
 }
 
+/**
+ * Where chess.com's own opening book ends in a game, as a count of moves by both sides.
+ *
+ * Its game files name the last position its book knows: `Sicilian-Defense-2.Nf3-d6-3.d4` is a
+ * named line and the moves played on from it, counted from the start, so that game left its
+ * book after White's third move. A link that is only a name ends on a line of a length the
+ * link doesn't give: nothing to read then.
+ *
+ * Its reviews label no move Book after that one: 7 of 752 games did (2026-12-28).
+ */
+export function linkedBookEnd(url: string | undefined): number | undefined {
+  // Moves are joined by hyphens, and castling is written with its own.
+  const slug = url?.match(/chess\.com\/openings\/([^?#]+)/)?.[1].replace(/O-O(-O)?/g, 'O')
+  const numbers = [...(slug?.matchAll(/(\d+)(\.{3}|\.)(?=[A-Za-z])/g) ?? [])]
+  const last = numbers.at(-1)
+  if (!slug || !last) return undefined
+  const black = last[2] === '...'
+  const moves = slug.slice(last.index + last[0].length).split('-')
+  // After the last number comes one move, or White's and Black's.
+  if (moves.length > (black ? 1 : 2) || moves.some((m) => !/^[A-Za-z][A-Za-z0-9=+#]*$/.test(m))) return undefined
+  return 2 * Number(last[1]) - (black ? 0 : 1) + moves.length - 1
+}
+
 /** Is this position on the way to an opening line with a name? */
 export function isNamedLine(fen: string): boolean {
   return loaded?.named.has(fenKey(fen)) ?? false

@@ -165,4 +165,12 @@ export const THRESHOLDS = {
   levelEndingLoss: 0.005,
   /** Still mating, but this many moves slower at most is excellent, by the length of the mate (1 to 4; any for longer ones). */
   mateSlowerExcellent: [1, 1, 2, 4],
+  /**
+   * A chess.com game says where chess.com's book ends in it. When our book stops at most this
+   * many moves (by both sides) before that, the moves in between are Book too. On 1,005 games
+   * its labels disagreed with ours on 832 moves with no carrying on, 663 at 2, 566 at 4,
+   * 549 at 5 and at 6, 550 at 8, 568 at 10 and 592 with no limit: past this the game has more
+   * often left the book and come back by another order than outrun our list.
+   */
+  bookLinkGap: 6,
 } as const

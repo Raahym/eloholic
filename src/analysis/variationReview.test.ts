@@ -91,4 +91,25 @@ describe('reviewVariation', () => {
     expect(lineEvals(game, positions, 21, ['e7e5', 'f4d2'], [undefined, deeper])).toEqual([positions[22], deeper])
     expect(lineEvals(game, positions, 21, ['d5d4'], [undefined])).toEqual([undefined])
   })
+
+  it("leaves chess.com's opening link to the game's own moves", { timeout: 60_000 }, async () => {
+    const { loadBook } = await import('../openings/book')
+    const { buildReview, parseGame } = await import('./reviewGame')
+    const { reviewVariation } = await import('./variationReview')
+    await loadBook()
+
+    // chess.com's book ended after 2...e6 in this game, so 3.Nf3 isn't Book in it.
+    const game = parseGame('[ECOUrl "https://www.chess.com/openings/Indian-Game-2.c4-e6"]\n\n1. d4 Nf6 2. c4 e6 3. Nf3 d5 *')
+    const level = (move: string): PositionEval => ({ depth: 16, source: 'engine', lines: [{ move, pv: [move], cp: 20 }] })
+    const positions = game.fens.map(() => level('a2a3'))
+    const saved = { positions, moves: buildReview(game, positions).moves }
+    expect(saved.moves.map((m) => m.cls === 'book')).toEqual([true, true, true, true, false, false])
+
+    // The link says nothing about 3.Nc3: it is theory in our book, so Book in a side line.
+    expect(reviewVariation(game, saved, 4, ['b1c3'], [level('a2a3')]).map((m) => m.cls)).toEqual(['book'])
+    // The game's own move keeps the label it has in the game, and the move after it starts outside the book.
+    const line = reviewVariation(game, saved, 4, ['g1f3', 'b7b6'], [positions[5], level('a2a3')])
+    expect(line[0]).toEqual(saved.moves[4])
+    expect(line[1].cls).not.toBe('book')
+  })
 })
