@@ -8,6 +8,23 @@ export interface OpenLink {
   pgn?: string
 }
 
+/** Recognize a whole pasted game URL without treating PGN text as a link. */
+export function readGameUrl(text: string): { site: 'lichess' | 'chesscom'; id: string } | null {
+  let url: URL
+  try { url = new URL(text.trim()) } catch { return null }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) return null
+  const host = url.hostname.toLowerCase().replace(/^www\./, '')
+  if (host === 'lichess.org') {
+    const match = url.pathname.match(/^\/(?:game\/)?([A-Za-z0-9]{8})(?:\/(?:white|black))?\/?$/)
+    return match ? { site: 'lichess', id: match[1] } : null
+  }
+  if (host === 'chess.com') {
+    const match = url.pathname.match(/^\/(?:analysis\/)?game\/(?:live|daily)\/(\d+)\/?$/)
+    return match ? { site: 'chesscom', id: match[1] } : null
+  }
+  return null
+}
+
 /**
  * Reads a link from the browser extension's Review on Eloholic button.
  *
