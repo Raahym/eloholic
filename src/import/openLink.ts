@@ -12,10 +12,12 @@ export interface OpenLink {
 export function readGameUrl(text: string): { site: 'lichess' | 'chesscom'; id: string } | null {
   let url: URL
   try { url = new URL(text.trim()) } catch { return null }
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) return null
+  // A plain web address: nothing before the site's name, and no port after it.
+  if (!/^https?:$/.test(url.protocol) || !url.href.startsWith(`${url.protocol}//${url.hostname}/`)) return null
   const host = url.hostname.toLowerCase().replace(/^www\./, '')
   if (host === 'lichess.org') {
-    const match = url.pathname.match(/^\/(?:game\/)?([A-Za-z0-9]{8})(?:\/(?:white|black))?\/?$/)
+    // The link a player sees for their own game has 4 more characters, for their side; the game is the first 8.
+    const match = url.pathname.match(/^\/(?:game\/)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(?:white|black))?\/?$/)
     return match ? { site: 'lichess', id: match[1] } : null
   }
   if (host === 'chess.com') {
